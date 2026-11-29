@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import io.internetdata.AsnResult;
 import io.internetdata.BatchResult;
 import io.internetdata.Bogon;
+import io.internetdata.CappedAnswerException;
 import io.internetdata.DomainResult;
 import io.internetdata.ErrorKind;
 import io.internetdata.InternetDataException;
@@ -109,7 +110,7 @@ class LookupTest {
         // A bogon answers the WIDEST shape whatever the plan: every flag present and false, every
         // detail object present and empty. It is the one answer nobody should read a plan from.
         Staging.ACCESSORS.forEach((member, accessor) -> {
-            if (member.equals("trial_expired")) {
+            if (member.equals("cap_reached")) {
                 return;
             }
             Optional<?> held = accessor.apply(result);
@@ -127,13 +128,15 @@ class LookupTest {
 
         assertTrue(answer.carriedKey(), "the key never reached the wire");
         Staging.assertShape(answer);
-        Object expired = answer.raw().get("trial_expired");
-        if (expired != null) {
-            // A free key's first lookups each UTC day are answered in full, and the rest with the
-            // basics: which half a run sees depends on the day's count.
-            assertInstanceOf(Boolean.class, expired, "trial_expired is a flag");
-            assertEquals(!(Boolean) expired, answer.raw().containsKey("is_vpn"),
-                    "is_vpn is served exactly while the day's full answers last");
+        // A free key's first lookups each UTC day are answered in full, and the rest raise
+        // quota_exceeded with the basics: which half a run sees depends on the day's count, so the
+        // answer is asserted by relation, whichever it is.
+        assertInstanceOf(Boolean.class, answer.raw().get("cap_reached"), "cap_reached is a flag");
+        assertEquals(answer.capped(), answer.raw().get("cap_reached"), "the lookup raised exactly when it was true");
+        assertEquals(!answer.capped(), answer.raw().containsKey("is_vpn"),
+                "is_vpn is served exactly while the day's full answers last");
+        if (answer.capped()) {
+            assertEquals(Optional.of(true), answer.result().capReached());
         }
     }
 
@@ -144,14 +147,14 @@ class LookupTest {
         Answer keyless = Staging.keyless(Staging.BASE_URL);
 
         Set<String> served = new LinkedHashSet<>(keyed.raw().keySet());
-        served.remove("trial_expired");
         Set<String> free = new LinkedHashSet<>(keyless.raw().keySet());
         for (String member : free) {
             assertTrue(served.contains(member), "the key's answer drops " + member + ", which the basics serve");
         }
         int compared = 0;
         for (String member : served) {
-            if (!free.contains(member) && Staging.ACCESSORS.containsKey(member)) {
+            // cap_reached is on every answer to a key and on none without one, so it says nothing of the plan.
+            if (!free.contains(member) && !member.equals("cap_reached") && Staging.ACCESSORS.containsKey(member)) {
                 assertTrue(Staging.ACCESSORS.get(member).apply(keyless.result()).isEmpty(),
                         member + " is not in the basics, so it must read as empty");
                 compared++;
@@ -165,7 +168,7 @@ class LookupTest {
     @Test
     void aFreePlanKeysBatchOfTwoIsRefusedAsABadRequestOnce() {
         skipWithoutAKey();
-        Assumptions.assumeTrue(Staging.keyed().raw().containsKey("trial_expired"),
+        Assumptions.assumeTrue("free".equals(Staging.client().myEntitlement().getPlan().getKey()),
                 "the CI key is not on the free plan, which alone refuses a batch of two");
         Probe probe = Staging.keyedClient();
 
@@ -190,12 +193,15 @@ class LookupTest {
 
         LinkedHashMap<String, BatchResult> got = probe.client().lookupBatch(List.of(Staging.PROBE));
 
-        assertTrue(got.get(Staging.PROBE).isSuccess(), "a batch of one failed: " + got.get(Staging.PROBE));
+        // The answer, or quota_exceeded carrying it when the organization's full lookups are spent.
+        BatchResult entry = got.get(Staging.PROBE);
+        Result decoded = entry.isSuccess() ? entry.orElseThrow() : cappedResult(entry);
         assertTrue(probe.recorder().carriedKey(), "the key never reached the wire");
         Map<String, Object> served = Staging.jsonBody(probe.recorder(), "/batch");
         Object answer = served.get("results") instanceof Map<?, ?> results ? results.get(Staging.PROBE) : null;
-        assertEquals(Staging.membersOf(answer), Staging.membersOf(got.get(Staging.PROBE).orElseThrow().raw()),
+        assertEquals(Staging.membersOf(answer), Staging.membersOf(decoded.raw()),
                 "the batch's answer decoded other members than were served");
+        assertEquals(!entry.isSuccess(), decoded.capReached().orElse(false), "the entry failed exactly when capped");
     }
 
     @Test
@@ -211,6 +217,13 @@ class LookupTest {
                 "the allowance window ends before it starts");
         System.out.println("CI key: plan " + entitlement.getPlan().getKey() + ", "
                 + entitlement.getUsage().getRequests() + " of " + entitlement.getUsage().getQuota() + " this window");
+    }
+
+    private static Result cappedResult(BatchResult entry) {
+        InternetDataException error = entry.error().orElseThrow();
+        assertEquals(ErrorKind.QUOTA_EXCEEDED, error.kind(), "a batch of one failed: " + error);
+        assertFalse(error.retryable());
+        return assertInstanceOf(CappedAnswerException.ForAddress.class, error).result();
     }
 
     private static void skipWithoutAKey() {
