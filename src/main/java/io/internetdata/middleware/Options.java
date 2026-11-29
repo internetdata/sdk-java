@@ -13,8 +13,8 @@ import java.util.function.Predicate;
  * How a middleware behaves.
  *
  * <p>Everything is optional, though a server almost certainly wants an {@code apiKey}: without one a
- * lookup is on Unlimited, the free plan, and every lookup shares the rate limit of the server's
- * one address.
+ * lookup answers the basics, and every lookup shares the allowance and the rate limit of the
+ * server's one address.
  */
 public final class Options<R> {
     /** What to do when a condition names a member the plan does not serve. */

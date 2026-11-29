@@ -35,8 +35,10 @@ import java.util.Optional;
  * your plan", {@code false} is "checked, and no". Call {@code orElse(false)} on the Optional
  * for the common case where you only care whether the address is flagged. A member every plan
  * answers is returned as it is. The bot, carrier, satellite and service flags are the exception:
- * they are plain booleans, false on a plan that leaves them out, and {@link #raw()} tells that from
- * a false answer, since its getter is null there.
+ * they are plain booleans, false where the answer leaves them out, and {@link #raw()} tells that from
+ * a false answer, since its getter is null there. So are {@link #company()} and {@link #abuse()}:
+ * the basics a lookup with no key answers do not carry them, so an answer without one reads an
+ * empty object, never null, and {@link #raw()} holds null there too.
  *
  * <p>A detail object that is present but empty means the flag above it is false, as an empty
  * {@link #web()} does. A populated one always carries every one of its keys. Inside the objects
@@ -204,8 +206,8 @@ public final class Result {
 
     /**
      * In Bot IP: an automated client's address, such as a search engine's or an AI company's crawler,
-     * an uptime monitor, an internet scanner or a webhook sender. On a paid plan or the trial, false
-     * on a plan without it; {@link #bot()} says whose.
+     * an uptime monitor, an internet scanner or a webhook sender. On a paid plan or a free key's full
+     * answers, false where the answer leaves it out; {@link #bot()} says whose.
      */
     public boolean isBot() {
         return Boolean.TRUE.equals(raw.getIsBot());
@@ -216,55 +218,56 @@ public final class Result {
     }
 
     /**
-     * In Carrier IP: a mobile carrier's address space. On a paid plan or the trial, false on a plan
-     * without it.
+     * In Carrier IP: a mobile carrier's address space. On a paid plan or a free key's full answers,
+     * false where the answer leaves it out.
      */
     public boolean isCarrier() {
         return Boolean.TRUE.equals(raw.getIsCarrier());
     }
 
     /**
-     * In Satellite IP: a satellite operator's address space. On a paid plan or the trial, false on a
-     * plan without it.
+     * In Satellite IP: a satellite operator's address space. On a paid plan or a free key's full
+     * answers, false where the answer leaves it out.
      */
     public boolean isSatellite() {
         return Boolean.TRUE.equals(raw.getIsSatellite());
     }
 
     /**
-     * In SSH IP: an SSH server answered here. On a paid plan or the trial, false on a plan without it.
+     * In SSH IP: an SSH server answered here. On a paid plan or a free key's full answers, false where
+     * the answer leaves it out.
      */
     public boolean isSsh() {
         return Boolean.TRUE.equals(raw.getIsSsh());
     }
 
     /**
-     * In SMTP IP: a mail server answered here. On a paid plan or the trial, false on a plan without
-     * it.
+     * In SMTP IP: a mail server answered here. On a paid plan or a free key's full answers, false
+     * where the answer leaves it out.
      */
     public boolean isSmtp() {
         return Boolean.TRUE.equals(raw.getIsSmtp());
     }
 
     /**
-     * In Web IP: a web server answered here on port 80 or 443. On a paid plan or the trial, false on a
-     * plan without it.
+     * In Web IP: a web server answered here on port 80 or 443. On a paid plan or a free key's full
+     * answers, false where the answer leaves it out.
      */
     public boolean isWeb() {
         return Boolean.TRUE.equals(raw.getIsWeb());
     }
 
     /**
-     * In DNS Resolver IP: an open DNS resolver answered here. On a paid plan or the trial, false on a
-     * plan without it.
+     * In DNS Resolver IP: an open DNS resolver answered here. On a paid plan or a free key's full
+     * answers, false where the answer leaves it out.
      */
     public boolean isDnsResolver() {
         return Boolean.TRUE.equals(raw.getIsDnsResolver());
     }
 
     /**
-     * In BitTorrent IP: a BitTorrent client was seen here in the last 90 days. On a paid plan or the
-     * trial, false on a plan without it.
+     * In BitTorrent IP: a BitTorrent client was seen here in the last 90 days. On a paid plan or a
+     * free key's full answers, false where the answer leaves it out.
      */
     public boolean isBittorrent() {
         return Boolean.TRUE.equals(raw.getIsBittorrent());
@@ -361,9 +364,15 @@ public final class Result {
         return raw.getAsn();
     }
 
-    /** The organization the address is assigned to, on every answer. */
+    /**
+     * The organization the address is assigned to. On a paid plan or a free key's full answers; an
+     * answer without it, such as a lookup with no key, reads an empty {@link Company}: its name and
+     * domain are empty strings and its other members null, never a null object. {@link #raw()} holds
+     * null there.
+     */
     public Company company() {
-        return raw.getCompany();
+        Company company = raw.getCompany();
+        return company != null ? company : new Company().name("").domain("");
     }
 
     /** The name the address's reverse DNS record points to, empty when it has none. */
@@ -371,9 +380,14 @@ public final class Result {
         return raw.getHostname();
     }
 
-    /** Where to report abuse from the address, on every answer. */
+    /**
+     * Where to report abuse from the address. On a paid plan or a free key's full answers; an answer
+     * without it, such as a lookup with no key, reads an empty {@link AbuseContact}: its email is an
+     * empty string and its other members null, never a null object. {@link #raw()} holds null there.
+     */
     public AbuseContact abuse() {
-        return raw.getAbuse();
+        AbuseContact abuse = raw.getAbuse();
+        return abuse != null ? abuse : new AbuseContact().email("");
     }
 
     public Optional<Whois> whois() {
@@ -398,8 +412,8 @@ public final class Result {
     }
 
     /**
-     * On answers to a key on the free plan only: {@code false} while its organization's trial of
-     * every field lasts, {@code true} once the answer has Unlimited's.
+     * On answers to a key on the free plan only: {@code false} while its organization's full answers
+     * for the UTC day last, {@code true} once the answer has the basics.
      */
     public Optional<Boolean> trialExpired() {
         return Optional.ofNullable(raw.getTrialExpired());
@@ -407,8 +421,8 @@ public final class Result {
 
     /**
      * On answers to a key on a paid plan only: {@code false} while the answer has every field,
-     * {@code true} once its organization's overage cap is reached and the answer has
-     * Unlimited's. Lookups answered past the cap are not billed.
+     * {@code true} once its organization's overage cap is reached and the answer has the basics.
+     * Lookups answered past the cap are not billed.
      */
     public Optional<Boolean> capReached() {
         return Optional.ofNullable(raw.getCapReached());

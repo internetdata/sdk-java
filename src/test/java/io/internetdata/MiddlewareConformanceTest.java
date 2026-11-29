@@ -76,14 +76,14 @@ class MiddlewareConformanceTest {
         }
     }
 
-    // A bare mount attaches the record, and a country condition refuses on Unlimited's answer, which
+    // A bare mount attaches the record, and a country condition refuses on the free answer, which
     // every keyless lookup gets.
     @Test
-    void aCountryConditionBlocksOnUnlimitedsAnswerAndAnotherCountryPasses() throws IOException {
-        JsonNode unlimited = answer("unlimited-answer");
-        String ip = unlimited.get("ip").asText();
+    void aCountryConditionBlocksOnTheFreeAnswerAndAnotherCountryPasses() throws IOException {
+        JsonNode free = answer("free-answer");
+        String ip = free.get("ip").asText();
         for (Map.Entry<String, Boolean> country : Map.of("AT", true, "DE", false).entrySet()) {
-            try (InternetData client = serving(unlimited)) {
+            try (InternetData client = serving(free)) {
                 Core<String> core = new Core<>(new Options<String>().client(client)
                         .blockCondition(Map.of("location", Map.of("country", country.getKey()))),
                         request -> ip);
@@ -96,16 +96,16 @@ class MiddlewareConformanceTest {
         }
     }
 
-    // location is on every plan and its city is not, so a city condition on Unlimited can never
+    // location is on every plan and its city is not, so a city condition on the free answer can never
     // fire: it is reported by its path, not passed over because location itself was served.
     @Test
     void aPaidMemberInsideAnObjectEveryPlanGetsIsWarnedAboutByItsPath() throws IOException {
-        JsonNode unlimited = answer("unlimited-answer");
+        JsonNode free = answer("free-answer");
         List<String> warnings = new ArrayList<>();
-        try (InternetData client = serving(unlimited)) {
+        try (InternetData client = serving(free)) {
             Core<String> core = new Core<>(new Options<String>().client(client)
                     .blockCondition(Map.of("location", Map.of("city", "Vienna")))
-                    .onWarn(warnings::add), request -> unlimited.get("ip").asText());
+                    .onWarn(warnings::add), request -> free.get("ip").asText());
 
             assertFalse(core.evaluate("request").isBlocked());
             assertEquals(1, warnings.size(), warnings.toString());
@@ -130,13 +130,13 @@ class MiddlewareConformanceTest {
     }
 
     // An upper bound is met by a zero, so only it tells an absent member from its zero value:
-    // Unlimited's answer carries no latitude and no resproxy.
+    // The free answer carries no latitude and no resproxy.
     @Test
     void anUpperBoundOnAMemberTheAnswerDoesNotCarryNeverMatches() throws IOException {
-        JsonNode unlimited = answer("unlimited-answer");
+        JsonNode free = answer("free-answer");
         Result result;
-        try (InternetData client = serving(unlimited)) {
-            result = client.lookup(unlimited.get("ip").asText());
+        try (InternetData client = serving(free)) {
+            result = client.lookup(free.get("ip").asText());
         }
         for (Map<String, Object> condition : List.<Map<String, Object>>of(
                 Map.of("location", Map.of("latitude", Bound.lt(90))),

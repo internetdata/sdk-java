@@ -52,8 +52,8 @@ import javax.net.ssl.SSLParameters;
  * API keys and therefore entitled to different fields.
  *
  * <p>The database endpoints hang off {@link #database()}, and the OAuth sign-in off {@link #oauth()}.
- * The key is optional: a lookup without one is answered on Unlimited, the free plan, and a client
- * built without one sends no {@code Authorization} header at all.
+ * The key is optional: a lookup without one is answered with the basics, and a client built without
+ * one sends no {@code Authorization} header at all.
  */
 public final class InternetData implements AutoCloseable {
     public static final String DEFAULT_BASE_URL = "https://api.internetdata.io";
@@ -300,8 +300,8 @@ public final class InternetData implements AutoCloseable {
      * key gets an unauthorized error rather than a partial one.
      *
      * <p>Usage counts against the ALLOWANCE WINDOW - on a paid plan the anniversary of the
-     * subscription, not the calendar month and not the billing period, and on the free plan its
-     * trial's window - and it is the same number a lookup is gated on. It can lag by a few seconds,
+     * subscription, not the calendar month and not the billing period, and on the free plan the UTC
+     * day - and it is the same number a lookup is gated on. It can lag by a few seconds,
      * because requests are counted in memory and flushed in aggregate.
      *
      * <p>Deliberately NOT cached: the whole point is what has been spent, and a cached answer is a
@@ -707,9 +707,10 @@ public final class InternetData implements AutoCloseable {
 
     // How long a cached answer lives: the client's TTL, but a minute at most for one whose
     // trial_expired or cap_reached is true. That answer is the reduced one until an upgrade, a raised
-    // cap or a paid plan's new window ends it, so a whole TTL would keep serving it after any of them;
-    // it stays cached for that minute, so a busy address does not go to the API on every repeat. An
-    // answer that replaces another takes its own life, and reading one never extends it.
+    // cap, the next UTC day on the free plan or a paid plan's new window ends it, so a whole TTL would
+    // keep serving it after any of them; it stays cached for that minute, so a busy address does not
+    // go to the API on every repeat. An answer that replaces another takes its own life, and reading
+    // one never extends it.
     private static final class AnswerLife implements Expiry<String, Result> {
         private final long ttl;
 
@@ -773,10 +774,11 @@ public final class InternetData implements AutoCloseable {
         private Builder() {}
 
         /**
-         * Your API key, from the console. Without one a lookup is on Unlimited, the free plan, with no
-         * daily or monthly cap, and a batch needs a key on a paid plan; the database endpoints want a
-         * key carrying the {@code db.download} scope. The key is trimmed, and one of blanks alone is
-         * no key.
+         * Your API key, from the console. Without one a lookup needs no key to try and answers the
+         * basics; a free key answers every field on its organization's first lookups each UTC day,
+         * then the basics. A batch needs a key on a paid plan; the database endpoints want a key
+         * carrying the {@code db.download} scope. The key is trimmed, and one of blanks alone is no
+         * key.
          *
          * @throws IllegalArgumentException for a key holding a control character or a character
          *     outside ASCII, which no call could send.
@@ -817,7 +819,8 @@ public final class InternetData implements AutoCloseable {
         /**
          * How long an answer stays fresh. Default 1 hour. An answer whose {@code trial_expired} or
          * {@code cap_reached} is true is kept a minute at most, or this long when it is shorter:
-         * it is the reduced answer only until an upgrade, a raised cap or a paid plan's new window ends it.
+         * it is the reduced answer only until an upgrade, a raised cap, the next UTC day on the free
+         * plan or a paid plan's new window ends it.
          */
         public Builder cacheTtl(Duration cacheTtl) {
             this.cacheTtl = Objects.requireNonNull(cacheTtl, "cacheTtl");

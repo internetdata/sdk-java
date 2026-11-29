@@ -45,9 +45,16 @@ final class Staging {
     /** A stable hosting address, and the one the README teaches. */
     static final String PROBE = "146.70.116.130";
 
-    /** The members every plan answers, which are never the subject of an absent-versus-false question. */
+    /** The members every plan answers, the basics, which are never the subject of an absent-versus-false question. */
     static final Set<String> EVERY_PLAN = Set.of("ip", "is_bogon", "is_tor", "is_relay", "is_anycast", "tor",
-            "relay", "location", "asn", "company", "hostname", "abuse");
+            "relay", "location", "asn", "hostname");
+
+    /**
+     * The objects an answer may leave out and the client then reads empty, never null, by the members
+     * the spec requires of each: a lookup without a key carries neither.
+     */
+    static final Map<String, Set<String>> EMPTY_WHEN_ABSENT = Map.of(
+            "company", Set.of("name", "domain"), "abuse", Set.of("email"));
 
     /** The wire name of every member a plan may leave out, mapped to the accessor the client puts it on. */
     static final Map<String, Function<Result, Optional<?>>> ACCESSORS = accessors();
@@ -134,7 +141,7 @@ final class Staging {
      * the absent-versus-false contract at once: a member the plan includes must survive the mapping,
      * {@code false} and all, and one it does not must read as empty rather than as a plausible
      * {@code false}. Inside the objects every plan answers, the members decoded are exactly the
-     * members served.
+     * members served, and a company or an abuse contact the answer leaves out reads an empty one.
      */
     static void assertShape(Answer answer) {
         Map<String, Object> raw = answer.raw();
@@ -158,10 +165,16 @@ final class Staging {
         Map<String, Object> shared = new LinkedHashMap<>();
         shared.put("location", result.location());
         shared.put("asn", result.asn());
-        shared.put("company", result.company());
-        shared.put("abuse", result.abuse());
         shared.forEach((member, decoded) -> assertEquals(membersOf(raw.get(member)), membersOf(decoded),
                 where + ": " + member + " decoded other members than were served"));
+        Map<String, Object> optional = new LinkedHashMap<>();
+        optional.put("company", result.company());
+        optional.put("abuse", result.abuse());
+        optional.forEach((member, decoded) -> assertEquals(
+                raw.containsKey(member) ? membersOf(raw.get(member)) : EMPTY_WHEN_ABSENT.get(member),
+                membersOf(decoded),
+                where + ": " + member + (raw.containsKey(member)
+                        ? " decoded other members than were served" : " is not served, so it must read empty")));
     }
 
     /** The members an answer or a model carries, null ones left out. */

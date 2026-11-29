@@ -29,7 +29,7 @@ import java.util.List;
 @EnabledIfEnvironmentVariable(named = "INTERNETDATA_LIVE", matches = "1")
 class LiveTest {
     @Test
-    void aLookupWithoutAKeyAnswersUnlimitedsMembersAndWithholdsThePaidOnes() {
+    void aLookupWithoutAKeyAnswersTheBasicsAndWithholdsThePaidOnes() {
         try (InternetData client = InternetData.create()) {
             Result tor = client.lookup("185.220.101.1");
             Result notTor = client.lookup("1.1.1.1");
@@ -46,6 +46,9 @@ class LiveTest {
             assertTrue(notTor.web().isEmpty(), "an answer without a key must withhold web");
             assertNull(notTor.location().getCity(), "an answer without a key must withhold the city");
             assertFalse(notTor.location().getCountry().isEmpty(), "every plan answers the country");
+            // Not in the basics either, and empty rather than null.
+            assertEquals("", notTor.company().getName(), "an answer without a key has no company");
+            assertEquals("", notTor.abuse().getEmail(), "an answer without a key has no abuse contact");
 
             Result bogon = client.lookup("192.168.1.1");
             assertTrue(bogon.isBogon());

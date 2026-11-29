@@ -124,7 +124,7 @@ final class StubHttpClient extends HttpClient {
         return new StubHttpClient(responder, Duration.ZERO);
     }
 
-    /** A whole Unlimited answer for {@code ip}: every member every plan carries, and no other. */
+    /** A whole answer for {@code ip}: the members every plan carries, the company and the abuse contact, and no other. */
     static String answer(String ip) {
         return answer(ip, null);
     }
@@ -145,7 +145,7 @@ final class StubHttpClient extends HttpClient {
                 + (extra == null ? "" : ", " + extra) + "}";
     }
 
-    /** Answers any address with a whole Unlimited answer, slowly enough for calls to overlap. */
+    /** Answers any address with a whole {@link #answer(String)}, slowly enough for calls to overlap. */
     static StubHttpClient echoing(Duration delay) {
         return new StubHttpClient(ip -> Route.ok(answer(ip)), delay);
     }

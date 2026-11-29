@@ -42,9 +42,10 @@ STRING_DAYS = [
 ]
 
 
-# Members the spec lists as required through 2026.11.25 and no longer from 2026.11.26, since a plan
-# without them leaves them out. The models keep them required, so RequiredMembers.PLAN_MEMBERS
-# lists them: the decoder accepts an answer without one, and a test holds the two tables together.
+# Members the spec lists as required through 2026.11.25 (the company and the abuse contact, through
+# 2026.11.27) and no longer after, since a plan or an answer without them leaves them out. The models
+# keep them required, so RequiredMembers.PLAN_MEMBERS lists them: the decoder accepts an answer
+# without one, and a test holds the two tables together.
 PLAN_MEMBERS = [
     ("LookupResponse", "is_bot"),
     ("LookupResponse", "is_carrier"),
@@ -54,6 +55,8 @@ PLAN_MEMBERS = [
     ("LookupResponse", "is_web"),
     ("LookupResponse", "is_dns_resolver"),
     ("LookupResponse", "is_bittorrent"),
+    ("LookupResponse", "company"),
+    ("LookupResponse", "abuse"),
     ("Asn", "type"),
 ]
 

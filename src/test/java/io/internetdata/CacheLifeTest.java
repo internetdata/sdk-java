@@ -10,7 +10,7 @@ import org.junit.jupiter.api.Test;
 
 /**
  * How long a cached answer lives. An answer whose trial_expired or cap_reached is true is the
- * reduced one only until the trial resets or the cap is raised, so it is kept a minute at most, or
+ * reduced one only until the UTC day turns or the cap is raised, so it is kept a minute at most, or
  * the client's TTL when that is shorter; every other answer keeps the TTL. Each case is measured on
  * the cache's own clock, moved by hand: the answer is still cached a nanosecond before its life
  * ends, so a repeat sends nothing, and gone when it ends, so a repeat asks the API again.

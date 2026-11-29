@@ -35,7 +35,7 @@ import java.util.Set;
  * <p>Nothing here pins a field COUNT or which plan answers which member. A plan is asserted as a
  * RELATION, a keyed answer serving a superset of the keyless one, so a pricing change stays a
  * pricing change instead of arriving as a red SDK build. The CI key's organization is on the free
- * plan, whose trial answers every field and the rest Unlimited's, so the keyed
+ * plan, whose first lookups each UTC day answer every field and the rest the basics, so the keyed
  * tests ask as few as they can.
  */
 class LookupTest {
@@ -129,11 +129,11 @@ class LookupTest {
         Staging.assertShape(answer);
         Object expired = answer.raw().get("trial_expired");
         if (expired != null) {
-            // A free-plan key's trial is answered in full, and the rest as Unlimited's: which half
-            // a run sees depends on the trial.
+            // A free key's first lookups each UTC day are answered in full, and the rest with the
+            // basics: which half a run sees depends on the day's count.
             assertInstanceOf(Boolean.class, expired, "trial_expired is a flag");
             assertEquals(!(Boolean) expired, answer.raw().containsKey("is_vpn"),
-                    "is_vpn is served exactly while the trial lasts");
+                    "is_vpn is served exactly while the day's full answers last");
         }
     }
 
@@ -147,19 +147,19 @@ class LookupTest {
         served.remove("trial_expired");
         Set<String> free = new LinkedHashSet<>(keyless.raw().keySet());
         for (String member : free) {
-            assertTrue(served.contains(member), "the key's answer drops " + member + ", which Unlimited serves");
+            assertTrue(served.contains(member), "the key's answer drops " + member + ", which the basics serve");
         }
         int compared = 0;
         for (String member : served) {
             if (!free.contains(member) && Staging.ACCESSORS.containsKey(member)) {
                 assertTrue(Staging.ACCESSORS.get(member).apply(keyless.result()).isEmpty(),
-                        member + " is not on Unlimited, so it must read as empty");
+                        member + " is not in the basics, so it must read as empty");
                 compared++;
             }
         }
-        // A spent trial answers Unlimited's members, which makes the comparison a no-op. Say so
-        // rather than passing on nothing.
-        Assumptions.assumeTrue(compared > 0, "the key's answer serves no member Unlimited lacks today");
+        // A spent day answers the basics, which makes the comparison a no-op. Say so rather than
+        // passing on nothing.
+        Assumptions.assumeTrue(compared > 0, "the key's answer serves no member the basics lack today");
     }
 
     @Test

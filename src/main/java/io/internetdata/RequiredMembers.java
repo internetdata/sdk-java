@@ -109,7 +109,7 @@ final class RequiredMembers extends BeanDeserializerModifier {
      */
     static final Map<Class<?>, List<String>> MEMBERS = Map.ofEntries(
             Map.entry(LookupResponse.class, List.of("ip", "is_bogon", "is_tor", "is_relay", "is_anycast",
-                    "tor", "relay", "location", "asn", "company", "hostname", "abuse")),
+                    "tor", "relay", "location", "asn", "hostname")),
             Map.entry(WebDetail.class, List.of("port", "tls_ok", "session_ok", "status_code", "server", "location",
                     "title", "cert_subject_cn", "cert_subject_o", "cert_issuer_dn", "cert_browser_trusted",
                     "tls_version", "first_seen", "last_seen")),
@@ -157,15 +157,17 @@ final class RequiredMembers extends BeanDeserializerModifier {
             Map.entry(Download.class, List.of("dataset_id", "format", "outcome", "sample", "open", "created")));
 
     /**
-     * The members a plan may leave out, by model: the spec listed each as required through 2026.11.25
-     * and no longer does, since a plan that lacks one answers without it (Unlimited's, for the eight
-     * flags and the AS's {@code type}). {@code scripts/keep_types.py} keeps each required in the
-     * models, so no generated type moves before a major; the decoder accepts an answer without one
-     * and still refuses one that carries it as null or as the wrong type.
+     * The members an answer may leave out, by model: the spec listed each as required through
+     * 2026.11.25 (the company and the abuse contact, through 2026.11.27) and no longer does, since a
+     * plan that lacks one answers without it (the free plan's, for the eight flags, the AS's
+     * {@code type}, the company and the abuse contact). {@code scripts/keep_types.py} keeps each
+     * required in the models, so no generated type moves before a major; the decoder accepts an
+     * answer without one and still refuses one that carries it as null or as the wrong type, and an
+     * object it does carry is still held to its own {@link #MEMBERS}.
      */
     static final Map<Class<?>, List<String>> PLAN_MEMBERS = Map.of(
             LookupResponse.class, List.of("is_bot", "is_carrier", "is_satellite", "is_ssh", "is_smtp", "is_web",
-                    "is_dns_resolver", "is_bittorrent"),
+                    "is_dns_resolver", "is_bittorrent", "company", "abuse"),
             Asn.class, List.of("type"));
 
     /**

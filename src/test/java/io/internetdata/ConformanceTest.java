@@ -62,13 +62,16 @@ class ConformanceTest {
     private static JsonNode data;
 
     /**
-     * The two calls every refusal is run against, by the path each asks: a lookup, whose refusal
-     * carries its message in {@code error}, and a database call, whose carries it in {@code rc}.
+     * The calls every refusal is run against, by the path each asks: the address, AS and domain
+     * lookups, whose refusal carries its message in {@code error}, and a database call, whose carries
+     * it in {@code rc}.
      */
     private static final Map<String, Consumer<InternetData>> REFUSED = new LinkedHashMap<>();
 
     static {
         REFUSED.put("1.1.1.1", client -> client.lookup("1.1.1.1"));
+        REFUSED.put("asn/9009", client -> client.lookupAsn(9009));
+        REFUSED.put("domain/example.com", client -> client.lookupDomain("example.com"));
         REFUSED.put("api/v2/database/metadata", client -> client.database().metadata("bogon_ip_v1"));
     }
 
@@ -78,6 +81,10 @@ class ConformanceTest {
             "is_smtp", "is_web", "is_dns_resolver", "is_bittorrent");
     // The AS's type is held the same way: its getter returns null where the answer leaves it out.
     private static final List<String> HELD_IN = List.of("asn.type");
+    // The company and the abuse contact are held as objects: an answer without one reads an empty one,
+    // each member the spec requires an empty string and the rest null, never a null object.
+    private static final Map<String, List<String>> HELD_OBJECTS = Map.of(
+            "company", List.of("name", "domain"), "abuse", List.of("email"));
 
     @BeforeAll
     static void loadCorpus() throws IOException {
@@ -226,6 +233,10 @@ class ConformanceTest {
                     if (call.equals("lookup") && HELD_FLAGS.contains(absent.asText())) {
                         assertEquals(Optional.of(false), member(answer, absent.asText()),
                                 name + ": " + absent.asText() + " is a plain boolean, so absent reads false");
+                    } else if (call.equals("lookup") && HELD_OBJECTS.containsKey(absent.asText())) {
+                        assertEmptyObject(name, absent.asText(), member(answer, absent.asText()).orElse(null));
+                        assertFalse(MAPPER.valueToTree(((Result) answer).raw()).path(absent.asText()).isObject(),
+                                name + ": " + absent.asText() + " is null in raw(), not an object");
                     } else {
                         assertTrue(member(answer, absent.asText()).isEmpty(),
                                 name + ": " + absent.asText() + " must be ABSENT, not false");
@@ -248,6 +259,19 @@ class ConformanceTest {
                 }
             }
         }
+    }
+
+    // What a held object reads as where the answer left it out: its required members empty strings.
+    private static void assertEmptyObject(String name, String object, Object value) {
+        assertTrue(value != null, name + ": " + object + " reads an empty object, never null");
+        JsonNode held = MAPPER.valueToTree(value);
+        List<String> required = HELD_OBJECTS.get(object);
+        for (String member : required) {
+            assertTrue(held.path(member).isTextual() && held.path(member).asText().isEmpty(),
+                    name + ": " + object + "." + member + " reads an empty string, not " + held.path(member));
+        }
+        held.properties().forEach(entry -> assertTrue(required.contains(entry.getKey()) || entry.getValue().isNull(),
+                name + ": " + object + "." + entry.getKey() + " must be ABSENT, not " + entry.getValue()));
     }
 
     /** Every member each answer's model carries is reachable from the answer type a caller holds. */
@@ -583,7 +607,7 @@ class ConformanceTest {
         }
         List<List<String>> cases = List.of(
                 List.of("1.1.1.1", "", "ip", "is_bogon", "is_tor", "is_relay", "is_anycast", "tor", "relay",
-                        "location", "asn", "company", "hostname", "abuse"),
+                        "location", "asn", "hostname"),
                 List.of("myip", "", "ip", "is_bogon", "location"),
                 List.of("1.1.1.1", "/location", "continent", "continent_name", "country", "country_name", "timezone",
                         "currency_code", "currency_name", "currency_symbol", "flag_emoji", "flag_unicode"),
@@ -657,16 +681,19 @@ class ConformanceTest {
     }
 
     /**
-     * The eight flags and an AS's type are what a plan leaves out: the answer still reads, a flag as
-     * false through its plain boolean and as null through {@code raw()}, which is how a flag a plan
-     * lacks differs from a false one. One sent as null or as another JSON type is still refused, as
-     * when the spec required it, and a batch entry is held to the same.
+     * The eight flags, an AS's type, the company and the abuse contact are what an answer may leave
+     * out: it still reads, a flag as false through its plain boolean and as null through
+     * {@code raw()}, which is how a flag a plan lacks differs from a false one, and the company and
+     * the abuse contact as an empty object, null in {@code raw()} too. One sent as null or as another
+     * JSON type is still refused, as when the spec required it, an object present is still held to
+     * its own required members, and a batch entry is held to the same.
      */
     @Test
     void aMemberAPlanLeavesOutIsReadAbsentAndStillRefusedAsNullOrOfTheWrongType() throws IOException {
         ObjectMapper mapper = new ObjectMapper();
         ObjectNode lean = (ObjectNode) mapper.readTree(whole("1.1.1.1"));
         HELD_FLAGS.forEach(lean::remove);
+        HELD_OBJECTS.keySet().forEach(lean::remove);
         ((ObjectNode) lean.get("asn")).remove("type");
         StubHttpClient served = StubHttpClient.of(Map.of("1.1.1.1", StubHttpClient.Route.ok(lean.toString()),
                 "domain/example.com", StubHttpClient.Route.ok(domainWithoutAnAsnType(mapper))));
@@ -677,6 +704,13 @@ class ConformanceTest {
                 assertEquals(Optional.of(false), member(r, flag), flag + " reads false");
                 assertFalse(raw.path(flag).isBoolean(), flag + " is null in raw(), not false");
             }
+            for (String object : HELD_OBJECTS.keySet()) {
+                assertEmptyObject(object, object, member(r, object).orElse(null));
+                assertFalse(MAPPER.valueToTree(r.raw()).path(object).isObject(), object + " is null in raw()");
+            }
+            assertEquals("", r.company().getName());
+            assertEquals("", r.company().getDomain());
+            assertEquals("", r.abuse().getEmail());
             assertEquals(null, r.asn().getType());
             assertEquals(lean.get("asn").get("name").asText(), r.asn().getName());
             assertEquals(null, client.lookupDomain("example.com").hosting().orElseThrow().get(0).getAsn().getType());
@@ -687,6 +721,16 @@ class ConformanceTest {
             refused.add(Arrays.asList("", flag, null));
             refused.add(List.of("", flag, "false"));
             refused.add(List.of("", flag, 1));
+        }
+        for (String object : HELD_OBJECTS.keySet()) {
+            refused.add(Arrays.asList("", object, null));
+            refused.add(List.of("", object, "none"));
+            refused.add(List.of("", object, 1));
+            refused.add(List.of("", object, List.of()));
+            for (String member : HELD_OBJECTS.get(object)) {
+                // A present object still carries its own required members.
+                refused.add(Arrays.asList("/" + object, member, null));
+            }
         }
         refused.add(Arrays.asList("/asn", "type", null));
         refused.add(List.of("/asn", "type", 5));
@@ -1003,7 +1047,7 @@ class ConformanceTest {
         for (String entry : List.of("{}", "null", "[]", "\"x\"", "{\"ip\": \"8.8.8.8\"}",
                 StubHttpClient.answer("8.8.8.8", "\"is_vpn\": \"yes\""),
                 StubHttpClient.answer("8.8.8.8", "\"vpn\": {\"provider\": 3}"),
-                lookupBody("asn-unlimited-answer"))) {
+                lookupBody("asn-free-answer"))) {
             String body = "{\"results\": {\"8.8.8.8\": " + entry + ", \"1.1.1.1\": " + whole + "}, \"errors\": {}}";
             StubHttpClient http = StubHttpClient.of(Map.of()).answeringBatchWith(StubHttpClient.Route.ok(body));
             try (InternetData client = clientOn(http).retries(1).build()) {
@@ -1050,9 +1094,11 @@ class ConformanceTest {
         Map<String, Set<String>> accepted = new java.util.TreeMap<>();
         RequiredMembers.PLAN_MEMBERS.forEach((model, members) ->
                 accepted.put(model.getSimpleName(), new java.util.TreeSet<>(members)));
-        assertEquals(9, kept.values().stream().mapToInt(Set::size).sum(), "keep_types.py's list");
+        assertEquals(11, kept.values().stream().mapToInt(Set::size).sum(), "keep_types.py's list");
         assertEquals(kept, accepted);
-        assertEquals(new java.util.TreeSet<>(HELD_FLAGS), kept.get("LookupResponse"));
+        Set<String> held = new java.util.TreeSet<>(HELD_FLAGS);
+        held.addAll(HELD_OBJECTS.keySet());
+        assertEquals(held, kept.get("LookupResponse"));
     }
 
     // The (schema, member) pairs of one list in keep_types.py, by schema.
@@ -1552,8 +1598,8 @@ class ConformanceTest {
     @Test
     void anAsOrADomainIsNeverCached() {
         StubHttpClient http = StubHttpClient.of(Map.of(
-                "asn/9009", StubHttpClient.Route.ok(lookupBody("asn-unlimited-answer")),
-                "domain/example.com", StubHttpClient.Route.ok(lookupBody("domain-unlimited-answer"))));
+                "asn/9009", StubHttpClient.Route.ok(lookupBody("asn-free-answer")),
+                "domain/example.com", StubHttpClient.Route.ok(lookupBody("domain-free-answer"))));
 
         try (InternetData client = clientOn(http).build()) {
             client.lookupAsn(9009);

@@ -111,8 +111,8 @@ public final class DomainResult {
     }
 
     /**
-     * On answers to a key on the free plan only: {@code false} while its organization's trial of
-     * every field lasts, {@code true} once the answer has Unlimited's.
+     * On answers to a key on the free plan only: {@code false} while its organization's full answers
+     * for the UTC day last, {@code true} once the answer has the basics.
      */
     public Optional<Boolean> trialExpired() {
         return Optional.ofNullable(raw.getTrialExpired());
@@ -120,8 +120,8 @@ public final class DomainResult {
 
     /**
      * On answers to a key on a paid plan only: {@code false} while the answer has every field,
-     * {@code true} once its organization's overage cap is reached and the answer has
-     * Unlimited's. Lookups answered past the cap are not billed.
+     * {@code true} once its organization's overage cap is reached and the answer has the basics.
+     * Lookups answered past the cap are not billed.
      */
     public Optional<Boolean> capReached() {
         return Optional.ofNullable(raw.getCapReached());

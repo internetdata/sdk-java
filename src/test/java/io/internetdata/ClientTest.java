@@ -459,8 +459,8 @@ class ClientTest {
             assertTrue(got.values().stream().allMatch(BatchResult::isSuccess));
         }
         StubHttpClient other = StubHttpClient.of(Map.of(
-                "asn/9009", StubHttpClient.Route.ok(lookupBody("asn-unlimited-answer")),
-                "domain/example.com", StubHttpClient.Route.ok(lookupBody("domain-unlimited-answer"))));
+                "asn/9009", StubHttpClient.Route.ok(lookupBody("asn-free-answer")),
+                "domain/example.com", StubHttpClient.Route.ok(lookupBody("domain-free-answer"))));
         try (InternetData client = InternetData.builder().httpClient(other).build()) {
             assertEquals(9009, client.lookupAsnAsync(9009).join().asn());
             assertEquals("example.com", client.lookupDomainAsync("example.com").join().domain());
@@ -519,7 +519,7 @@ class ClientTest {
     @Test
     void anAsAndADomainAreSentAsGiven() {
         StubHttpClient http = StubHttpClient.responding(path -> StubHttpClient.Route.ok(path.startsWith("asn/")
-                ? lookupBody("asn-unlimited-answer") : lookupBody("domain-unlimited-answer")));
+                ? lookupBody("asn-free-answer") : lookupBody("domain-free-answer")));
 
         try (InternetData client = InternetData.builder().httpClient(http).build()) {
             client.lookupAsn(9009);
