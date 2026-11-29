@@ -2,6 +2,20 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. Releases before 2.1.1 are described by their release commits.
 
+## Unreleased
+
+### Breaking changes
+
+- Raise quota_exceeded for a capped answer, drop trialExpired, and read a left-out member as absent ([`0c38f04`](https://github.com/internetdata/sdk-java/commit/0c38f042e5fc1513ab7382d783e8a6f83473dee0))
+
+### Features
+
+- Middleware: fail open on a capped lookup, and say so once a minute ([`3609ab1`](https://github.com/internetdata/sdk-java/commit/3609ab1550e4215cd961811f9e2e342b4aed4246))
+
+### Fixes
+
+- Re-pin the spec to 2026.11.27, and drop the trial's UTC month from the Javadoc ([`db86eda`](https://github.com/internetdata/sdk-java/commit/db86eda65cf9cb4e45503de1a55142612e23af77))
+
 ## 3.0.0 - 2026-11-26
 
 ### Breaking changes
