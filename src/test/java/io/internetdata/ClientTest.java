@@ -605,6 +605,35 @@ class ClientTest {
         }
     }
 
+    // A capped answer to myIp raises as a lookup's does, carrying the answer, and is not cached, so
+    // each call asks and each raises. The flag false, and an answer without it, are answers.
+    @Test
+    void myIpRaisesForACappedAnswerAndAnswersWhenItIsNot() {
+        StubHttpClient capped = StubHttpClient.of(Map.of(
+                "myip", StubHttpClient.Route.ok(StubHttpClient.answer("45.83.91.1", "\"cap_reached\": true"))));
+        try (InternetData client = InternetData.builder().apiKey("test-key").httpClient(capped).build()) {
+            for (int i = 1; i <= 2; i++) {
+                CappedAnswerException.ForAddress error =
+                        assertThrows(CappedAnswerException.ForAddress.class, client::myIp);
+                assertEquals(ErrorKind.QUOTA_EXCEEDED, error.kind());
+                assertFalse(error.retryable());
+                assertEquals(Optional.of(200), error.statusCode());
+                assertEquals("this organization's lookups with every field are used up; this answer has the basics",
+                        error.getMessage());
+                assertEquals("45.83.91.1", error.result().ip());
+                assertEquals(Optional.of(true), error.result().capReached());
+                assertEquals(i, capped.calls.size(), "never retried, never cached");
+            }
+        }
+        for (String extra : new String[] {"\"cap_reached\": false", null}) {
+            StubHttpClient served = StubHttpClient.of(Map.of(
+                    "myip", StubHttpClient.Route.ok(StubHttpClient.answer("45.83.91.1", extra))));
+            try (InternetData client = InternetData.builder().apiKey("test-key").httpClient(served).build()) {
+                assertEquals("45.83.91.1", client.myIp().ip(), String.valueOf(extra));
+            }
+        }
+    }
+
     @Test
     void myEntitlementReportsThePlanAndTheUsage() {
         StubHttpClient http = StubHttpClient.of(Map.of(

@@ -111,17 +111,11 @@ public final class DomainResult {
     }
 
     /**
-     * On answers to a key on the free plan only: {@code false} while its organization's full answers
-     * for the UTC day last, {@code true} once the answer has the basics.
-     */
-    public Optional<Boolean> trialExpired() {
-        return Optional.ofNullable(raw.getTrialExpired());
-    }
-
-    /**
-     * On answers to a key on a paid plan only: {@code false} while the answer has every field,
-     * {@code true} once its organization's overage cap is reached and the answer has the basics.
-     * Lookups answered past the cap are not billed.
+     * On every answer to a key, and on no other: {@code false} while the answer has every field,
+     * {@code true} once its organization's allowance is used (a free key's full answers for the UTC
+     * day, a paid key's quota or overage cap) and the answer has the basics. A lookup raises
+     * {@link CappedAnswerException} for a {@code true}, so this reads {@code true} only on
+     * {@code result()} of that error.
      */
     public Optional<Boolean> capReached() {
         return Optional.ofNullable(raw.getCapReached());

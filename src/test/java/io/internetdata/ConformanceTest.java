@@ -75,15 +75,12 @@ class ConformanceTest {
         REFUSED.put("api/v2/database/metadata", client -> client.database().metadata("bogon_ip_v1"));
     }
 
-    // Held at their plain boolean type until the next major, so a plan that leaves one out reads false
-    // where the corpus says absent. No other member is read this way.
-    private static final List<String> HELD_FLAGS = List.of("is_bot", "is_carrier", "is_satellite", "is_ssh",
+    // What an answer may leave out and still read: each is absent through its accessor and null in
+    // raw(), one sent as null or as another JSON type is still refused, and the two objects keep their
+    // own required members.
+    private static final List<String> LEFT_OUT_FLAGS = List.of("is_bot", "is_carrier", "is_satellite", "is_ssh",
             "is_smtp", "is_web", "is_dns_resolver", "is_bittorrent");
-    // The AS's type is held the same way: its getter returns null where the answer leaves it out.
-    private static final List<String> HELD_IN = List.of("asn.type");
-    // The company and the abuse contact are held as objects: an answer without one reads an empty one,
-    // each member the spec requires an empty string and the rest null, never a null object.
-    private static final Map<String, List<String>> HELD_OBJECTS = Map.of(
+    private static final Map<String, List<String>> LEFT_OUT_OBJECTS = Map.of(
             "company", List.of("name", "domain"), "abuse", List.of("email"));
 
     @BeforeAll
@@ -191,8 +188,7 @@ class ConformanceTest {
                         object + " must carry every key, empty");
             }
             assertEquals(Optional.of(bogon.get("hostname").asText()), member(r, "hostname"));
-            assertTrue(r.trialExpired().isEmpty(), "a bogon carries no trial");
-            assertTrue(r.capReached().isEmpty(), "a bogon carries no overage cap");
+            assertTrue(r.capReached().isEmpty(), "a bogon carries no cap_reached");
             assertEquals(0, http.calls.size(), "a bogon must not reach the network");
         }
     }
@@ -212,48 +208,48 @@ class ConformanceTest {
                     c.get("status").asInt(), MAPPER.writeValueAsString(c.get("body")), Map.of())));
 
             try (InternetData client = clientOn(http).build()) {
-                Object answer = lookUp(client, call, target);
                 JsonNode expect = c.get("expect");
-                assertEquals(1, http.calls.size(), name + ": one request");
+                JsonNode raises = expect.get("raises");
+                Object answer;
+                if (raises == null) {
+                    answer = lookUp(client, call, target);
+                } else {
+                    // A capped answer raises on every call, a cache hit too, with the answer as its result.
+                    answer = null;
+                    int calls = c.hasNonNull("repeat") ? c.get("repeat").asInt() : 1;
+                    for (int i = 0; i < calls; i++) {
+                        InternetDataException error = assertThrows(InternetDataException.class,
+                                () -> lookUp(client, call, target), name + ": the capped answer must raise");
+                        assertRaises(name, raises, error);
+                        answer = resultOf(call, error);
+                    }
+                }
+                assertEquals(expect.path("httpRequests").asInt(1), http.calls.size(), name + ": requests");
+                JsonNode checked = raises == null ? expect : expect.get("result");
 
-                for (Map.Entry<String, JsonNode> present : expect.get("present").properties()) {
+                for (Map.Entry<String, JsonNode> present : checked.get("present").properties()) {
                     Optional<?> value = member(answer, present.getKey());
                     assertTrue(value.isPresent(), name + ": " + present.getKey() + " should be present");
                     assertEquals(normal(present.getValue()), wire(value.get()), name + ": " + present.getKey());
                 }
-                List<String> empty = strings(expect.get("empty"));
-                for (JsonNode object : expect.get("objects")) {
+                List<String> empty = strings(checked.get("empty"));
+                for (JsonNode object : checked.get("objects")) {
                     Optional<?> value = member(answer, object.asText());
                     assertTrue(value.isPresent(), name + ": " + object.asText() + " should be present");
                     boolean shouldBe = empty.contains(object.asText());
                     assertEquals(shouldBe, isEmpty(value.get()),
                             name + ": " + object.asText() + (shouldBe ? " should" : " should not") + " be empty");
                 }
-                for (JsonNode absent : expect.get("absent")) {
-                    if (call.equals("lookup") && HELD_FLAGS.contains(absent.asText())) {
-                        assertEquals(Optional.of(false), member(answer, absent.asText()),
-                                name + ": " + absent.asText() + " is a plain boolean, so absent reads false");
-                    } else if (call.equals("lookup") && HELD_OBJECTS.containsKey(absent.asText())) {
-                        assertEmptyObject(name, absent.asText(), member(answer, absent.asText()).orElse(null));
-                        assertFalse(MAPPER.valueToTree(((Result) answer).raw()).path(absent.asText()).isObject(),
-                                name + ": " + absent.asText() + " is null in raw(), not an object");
-                    } else {
-                        assertTrue(member(answer, absent.asText()).isEmpty(),
-                                name + ": " + absent.asText() + " must be ABSENT, not false");
-                    }
+                for (JsonNode absent : checked.get("absent")) {
+                    assertTrue(member(answer, absent.asText()).isEmpty(),
+                            name + ": " + absent.asText() + " must be ABSENT, not false, empty or an object");
                 }
-                if (expect.has("absentIn")) {
-                    for (Map.Entry<String, JsonNode> within : expect.get("absentIn").properties()) {
+                if (checked.has("absentIn")) {
+                    for (Map.Entry<String, JsonNode> within : checked.get("absentIn").properties()) {
                         JsonNode object = MAPPER.valueToTree(member(answer, within.getKey()).orElseThrow());
                         for (JsonNode absent : within.getValue()) {
-                            String member = within.getKey() + "." + absent.asText();
-                            if (HELD_IN.contains(member)) {
-                                assertTrue(object.path(absent.asText()).isNull(),
-                                        name + ": " + member + " is null, not a value");
-                            } else {
-                                assertFalse(object.has(absent.asText()), name + ": " + member
-                                        + " must be ABSENT, not " + object.get(absent.asText()));
-                            }
+                            assertFalse(object.has(absent.asText()), name + ": " + within.getKey() + "."
+                                    + absent.asText() + " must be ABSENT, not " + object.get(absent.asText()));
                         }
                     }
                 }
@@ -261,17 +257,23 @@ class ConformanceTest {
         }
     }
 
-    // What a held object reads as where the answer left it out: its required members empty strings.
-    private static void assertEmptyObject(String name, String object, Object value) {
-        assertTrue(value != null, name + ": " + object + " reads an empty object, never null");
-        JsonNode held = MAPPER.valueToTree(value);
-        List<String> required = HELD_OBJECTS.get(object);
-        for (String member : required) {
-            assertTrue(held.path(member).isTextual() && held.path(member).asText().isEmpty(),
-                    name + ": " + object + "." + member + " reads an empty string, not " + held.path(member));
-        }
-        held.properties().forEach(entry -> assertTrue(required.contains(entry.getKey()) || entry.getValue().isNull(),
-                name + ": " + object + "." + entry.getKey() + " must be ABSENT, not " + entry.getValue()));
+    // What the corpus says a capped answer raises: the kind, whether it retries, the status and the message.
+    private static void assertRaises(String name, JsonNode raises, InternetDataException error) {
+        assertEquals(raises.get("kind").asText(), wire(error.kind()), name + ": kind");
+        assertEquals(raises.get("retryable").asBoolean(), error.retryable(), name + ": retryable");
+        assertEquals(raises.get("status").asInt(), error.statusCode().orElseThrow(), name + ": status");
+        assertEquals(raises.get("message").asText(), error.getMessage(), name + ": message");
+        assertTrue(error instanceof CappedAnswerException, name + ": it is the capped answer's error");
+    }
+
+    // The answer a capped call's error carries, typed as the call's own.
+    private static Object resultOf(String call, InternetDataException error) {
+        return switch (call) {
+            case "lookup" -> ((CappedAnswerException.ForAddress) error).result();
+            case "lookupAsn" -> ((CappedAnswerException.ForAsn) error).result();
+            case "lookupDomain" -> ((CappedAnswerException.ForDomain) error).result();
+            default -> throw new IllegalArgumentException("the corpus names a call this SDK lacks: " + call);
+        };
     }
 
     /** Every member each answer's model carries is reachable from the answer type a caller holds. */
@@ -682,52 +684,48 @@ class ConformanceTest {
 
     /**
      * The eight flags, an AS's type, the company and the abuse contact are what an answer may leave
-     * out: it still reads, a flag as false through its plain boolean and as null through
-     * {@code raw()}, which is how a flag a plan lacks differs from a false one, and the company and
-     * the abuse contact as an empty object, null in {@code raw()} too. One sent as null or as another
-     * JSON type is still refused, as when the spec required it, an object present is still held to
-     * its own required members, and a batch entry is held to the same.
+     * out: it still reads, each absent through its accessor and null in {@code raw()} and in its
+     * object, never false, an empty string or an empty object. One sent as null or as another JSON
+     * type is still refused, as when the spec required it, an object present is still held to its
+     * own required members, and a batch entry is held to the same.
      */
     @Test
     void aMemberAPlanLeavesOutIsReadAbsentAndStillRefusedAsNullOrOfTheWrongType() throws IOException {
         ObjectMapper mapper = new ObjectMapper();
         ObjectNode lean = (ObjectNode) mapper.readTree(whole("1.1.1.1"));
-        HELD_FLAGS.forEach(lean::remove);
-        HELD_OBJECTS.keySet().forEach(lean::remove);
+        LEFT_OUT_FLAGS.forEach(lean::remove);
+        LEFT_OUT_OBJECTS.keySet().forEach(lean::remove);
         ((ObjectNode) lean.get("asn")).remove("type");
         StubHttpClient served = StubHttpClient.of(Map.of("1.1.1.1", StubHttpClient.Route.ok(lean.toString()),
                 "domain/example.com", StubHttpClient.Route.ok(domainWithoutAnAsnType(mapper))));
         try (InternetData client = clientOn(served).build()) {
             Result r = client.lookup("1.1.1.1");
             JsonNode raw = MAPPER.valueToTree(r.raw());
-            for (String flag : HELD_FLAGS) {
-                assertEquals(Optional.of(false), member(r, flag), flag + " reads false");
-                assertFalse(raw.path(flag).isBoolean(), flag + " is null in raw(), not false");
+            for (String flag : LEFT_OUT_FLAGS) {
+                assertEquals(Optional.empty(), member(r, flag), flag + " reads absent");
+                assertFalse(raw.has(flag), flag + " is absent in raw() too");
             }
-            for (String object : HELD_OBJECTS.keySet()) {
-                assertEmptyObject(object, object, member(r, object).orElse(null));
-                assertFalse(MAPPER.valueToTree(r.raw()).path(object).isObject(), object + " is null in raw()");
+            for (String object : LEFT_OUT_OBJECTS.keySet()) {
+                assertEquals(Optional.empty(), member(r, object), object + " reads absent");
+                assertFalse(raw.has(object), object + " is absent in raw() too");
             }
-            assertEquals("", r.company().getName());
-            assertEquals("", r.company().getDomain());
-            assertEquals("", r.abuse().getEmail());
             assertEquals(null, r.asn().getType());
             assertEquals(lean.get("asn").get("name").asText(), r.asn().getName());
             assertEquals(null, client.lookupDomain("example.com").hosting().orElseThrow().get(0).getAsn().getType());
         }
 
         List<List<Object>> refused = new ArrayList<>();
-        for (String flag : HELD_FLAGS) {
+        for (String flag : LEFT_OUT_FLAGS) {
             refused.add(Arrays.asList("", flag, null));
             refused.add(List.of("", flag, "false"));
             refused.add(List.of("", flag, 1));
         }
-        for (String object : HELD_OBJECTS.keySet()) {
+        for (String object : LEFT_OUT_OBJECTS.keySet()) {
             refused.add(Arrays.asList("", object, null));
             refused.add(List.of("", object, "none"));
             refused.add(List.of("", object, 1));
             refused.add(List.of("", object, List.of()));
-            for (String member : HELD_OBJECTS.get(object)) {
+            for (String member : LEFT_OUT_OBJECTS.get(object)) {
                 // A present object still carries its own required members.
                 refused.add(Arrays.asList("/" + object, member, null));
             }
@@ -752,7 +750,7 @@ class ConformanceTest {
             try (InternetData inBatch = clientOn(batch).retries(0).build()) {
                 Map<String, BatchResult> out = inBatch.lookupBatch(List.of("8.8.8.8", "1.1.1.1"));
                 assertEquals(ErrorKind.SERVER_ERROR, out.get("8.8.8.8").error().orElseThrow().kind(), label);
-                assertFalse(out.get("1.1.1.1").orElseThrow().isBot(), label + ": the entry without them reads");
+                assertTrue(out.get("1.1.1.1").orElseThrow().isBot().isEmpty(), label + ": the entry without them reads absent");
             }
         }
     }
@@ -1084,21 +1082,25 @@ class ConformanceTest {
     }
 
     /**
-     * Every member generation keeps required, which the spec no longer lists, is one the decoder
-     * accepts left out: the table is {@code scripts/keep_types.py}'s list, which stops the
-     * generation once the spec lists a member again.
+     * Every member the decoder accepts left out is one the models mark nullable, so no accessor hands
+     * a left-out member back as a value, and it is the eight flags, the company and the abuse contact
+     * of an address answer and the AS's type, which the spec no longer lists as required.
      */
     @Test
-    void theMembersAPlanMayLeaveOutAreTheOnesGenerationKeepsRequired() throws IOException {
-        Map<String, Set<String>> kept = keptMembers("PLAN_MEMBERS");
-        Map<String, Set<String>> accepted = new java.util.TreeMap<>();
-        RequiredMembers.PLAN_MEMBERS.forEach((model, members) ->
-                accepted.put(model.getSimpleName(), new java.util.TreeSet<>(members)));
-        assertEquals(11, kept.values().stream().mapToInt(Set::size).sum(), "keep_types.py's list");
-        assertEquals(kept, accepted);
-        Set<String> held = new java.util.TreeSet<>(HELD_FLAGS);
-        held.addAll(HELD_OBJECTS.keySet());
-        assertEquals(held, kept.get("LookupResponse"));
+    void theMembersAPlanMayLeaveOutAreTheOnesTheModelsMarkNullable() throws ReflectiveOperationException {
+        assertEquals(11, RequiredMembers.PLAN_MEMBERS.values().stream().mapToInt(List::size).sum());
+        Set<String> left = new java.util.TreeSet<>(LEFT_OUT_FLAGS);
+        left.addAll(LEFT_OUT_OBJECTS.keySet());
+        assertEquals(left, new java.util.TreeSet<>(RequiredMembers.PLAN_MEMBERS.get(LookupResponse.class)));
+        assertEquals(List.of("type"), RequiredMembers.PLAN_MEMBERS.get(io.internetdata.model.Asn.class));
+        for (Map.Entry<Class<?>, List<String>> entry : RequiredMembers.PLAN_MEMBERS.entrySet()) {
+            for (String member : entry.getValue()) {
+                java.lang.reflect.Field field = entry.getKey().getDeclaredField(camel(member));
+                assertTrue(field.isAnnotationPresent(javax.annotation.Nullable.class),
+                        entry.getKey().getSimpleName() + "." + member + " is nullable in the model");
+                assertFalse(RequiredMembers.MEMBERS.get(entry.getKey()).contains(member), member + " is not required");
+            }
+        }
     }
 
     // The (schema, member) pairs of one list in keep_types.py, by schema.
@@ -1114,8 +1116,7 @@ class ConformanceTest {
     }
 
     /**
-     * The table, with the members a plan may leave out, is the spec's {@code required} lists less
-     * what each marks nullable, which the generator writes as the models' {@code @Nonnull} fields,
+     * The table is the spec's {@code required} lists less what each marks nullable, which the generator writes as the models' {@code @Nonnull} fields,
      * so a re-pin that adds one turns this red until the table has it. Every model an answer
      * reaches must be in the table.
      */
@@ -1160,9 +1161,7 @@ class ConformanceTest {
             }
             List<String> table = RequiredMembers.MEMBERS.get(model);
             assertTrue(table != null, model.getSimpleName() + " is not in the table");
-            Set<String> held = new java.util.TreeSet<>(table);
-            held.addAll(RequiredMembers.PLAN_MEMBERS.getOrDefault(model, List.of()));
-            assertEquals(nonnull, held, model.getSimpleName());
+            assertEquals(new java.util.TreeSet<>(table), nonnull, model.getSimpleName());
         }
         reached.removeAll(unchecked);
         assertEquals(RequiredMembers.MEMBERS.keySet(), reached);
@@ -1567,6 +1566,50 @@ class ConformanceTest {
         }
     }
 
+    // A capped entry is that address's quota_exceeded, with its answer as the result, fresh or from the
+    // cache, and the batch still returns: the stub serves the case's `serve` body for its key and a
+    // full answer for the rest.
+    @Test
+    void aCappedEntryRaisesAndTheBatchReturns() throws IOException {
+        for (String name : List.of("a-capped-entry-raises-and-the-batch-returns",
+                "a-capped-entry-cache-hit-raises-again")) {
+            JsonNode c = batchCase(name);
+            Map<String, StubHttpClient.Route> routes = new HashMap<>();
+            for (String ip : strings(c.get("input"))) {
+                JsonNode served = c.path("serve").get(ip);
+                routes.put(ip, StubHttpClient.Route.ok(served != null ? served.toString() : StubHttpClient.answer(ip)));
+            }
+            StubHttpClient http = StubHttpClient.of(routes);
+            JsonNode expect = c.get("expect");
+
+            try (InternetData client = clientOn(http).retries(3).build()) {
+                int calls = c.hasNonNull("repeat") ? c.get("repeat").asInt() : 1;
+                for (int i = 0; i < calls; i++) {
+                    LinkedHashMap<String, BatchResult> got = client.lookupBatch(strings(c.get("input")));
+
+                    assertEquals(strings(expect.get("keys")), new ArrayList<>(got.keySet()), name);
+                    List<String> failing = strings(expect.get("errorKeys"));
+                    for (String key : got.keySet()) {
+                        assertEquals(!failing.contains(key), got.get(key).isSuccess(), name + ": " + key);
+                    }
+                    for (String key : failing) {
+                        InternetDataException error = got.get(key).error().orElseThrow();
+                        assertEquals(expect.get("errorKinds").get(key).asText(), wire(error.kind()), name + ": " + key);
+                        assertRaises(name + ": " + key, expect.get("errorRaises").get(key), error);
+                        Object result = ((CappedAnswerException.ForAddress) error).result();
+                        for (Map.Entry<String, JsonNode> present
+                                : expect.get("errorResults").get(key).get("present").properties()) {
+                            assertEquals(normal(present.getValue()),
+                                    wire(member(result, present.getKey()).orElseThrow()), name + ": " + key + " result");
+                        }
+                        assertThrows(CappedAnswerException.ForAddress.class, got.get(key)::orElseThrow, name);
+                    }
+                }
+                assertEquals(expect.get("httpRequests").asInt(), http.calls.size(), name + ": requests");
+            }
+        }
+    }
+
     @Test
     void twoClientsNeverShareACachedAnswer() {
         StubHttpClient http = StubHttpClient.of(Map.of(
@@ -1698,15 +1741,15 @@ class ConformanceTest {
             case "is_pubproxy" -> r.isPubproxy();
             case "is_hosting" -> r.isHosting();
             case "is_cdn" -> r.isCdn();
-            case "is_bot" -> Optional.of(r.isBot());
+            case "is_bot" -> r.isBot();
             case "is_anycast" -> Optional.of(r.isAnycast());
-            case "is_carrier" -> Optional.of(r.isCarrier());
-            case "is_satellite" -> Optional.of(r.isSatellite());
-            case "is_ssh" -> Optional.of(r.isSsh());
-            case "is_smtp" -> Optional.of(r.isSmtp());
-            case "is_web" -> Optional.of(r.isWeb());
-            case "is_dns_resolver" -> Optional.of(r.isDnsResolver());
-            case "is_bittorrent" -> Optional.of(r.isBittorrent());
+            case "is_carrier" -> r.isCarrier();
+            case "is_satellite" -> r.isSatellite();
+            case "is_ssh" -> r.isSsh();
+            case "is_smtp" -> r.isSmtp();
+            case "is_web" -> r.isWeb();
+            case "is_dns_resolver" -> r.isDnsResolver();
+            case "is_bittorrent" -> r.isBittorrent();
             case "vpn" -> r.vpn();
             case "tor" -> Optional.of(r.tor());
             case "relay" -> Optional.of(r.relay());
@@ -1726,14 +1769,13 @@ class ConformanceTest {
             case "bittorrent" -> r.bittorrent();
             case "location" -> Optional.of(r.location());
             case "asn" -> Optional.of(r.asn());
-            case "company" -> Optional.of(r.company());
+            case "company" -> r.company();
             case "hostname" -> Optional.of(r.hostname());
-            case "abuse" -> Optional.of(r.abuse());
+            case "abuse" -> r.abuse();
             case "whois" -> r.whois();
             case "rwhois" -> r.rwhois();
             case "hosted_domains" -> r.hostedDomains();
             case "user_agent" -> r.userAgent();
-            case "trial_expired" -> r.trialExpired();
             case "cap_reached" -> r.capReached();
             default -> throw new IllegalArgumentException("the corpus names a member this SDK lacks: " + wire);
         };
@@ -1765,7 +1807,6 @@ class ConformanceTest {
             case "num_downstreams" -> r.numDownstreams();
             case "downstreams" -> r.downstreams();
             case "hosted_domains" -> r.hostedDomains();
-            case "trial_expired" -> r.trialExpired();
             case "cap_reached" -> r.capReached();
             default -> throw new IllegalArgumentException("the corpus names a member this SDK lacks: " + wire);
         };
@@ -1789,7 +1830,6 @@ class ConformanceTest {
             case "web" -> r.web();
             case "redirects" -> r.redirects();
             case "backlinks" -> r.backlinks();
-            case "trial_expired" -> r.trialExpired();
             case "cap_reached" -> r.capReached();
             default -> throw new IllegalArgumentException("the corpus names a member this SDK lacks: " + wire);
         };

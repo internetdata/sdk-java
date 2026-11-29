@@ -104,8 +104,8 @@ import java.util.Set;
 final class RequiredMembers extends BeanDeserializerModifier {
     /**
      * By the generated model that carries them: each schema's {@code required} list less the members
-     * it marks nullable and {@link #PLAN_MEMBERS}, which a test holds to the models' own
-     * {@code @Nonnull} fields. An envelope needs only the member its call returns.
+     * it marks nullable, which a test holds to the models' own {@code @Nonnull} fields. An envelope
+     * needs only the member its call returns.
      */
     static final Map<Class<?>, List<String>> MEMBERS = Map.ofEntries(
             Map.entry(LookupResponse.class, List.of("ip", "is_bogon", "is_tor", "is_relay", "is_anycast",
@@ -160,10 +160,10 @@ final class RequiredMembers extends BeanDeserializerModifier {
      * The members an answer may leave out, by model: the spec listed each as required through
      * 2026.11.25 (the company and the abuse contact, through 2026.11.27) and no longer does, since a
      * plan that lacks one answers without it (the free plan's, for the eight flags, the AS's
-     * {@code type}, the company and the abuse contact). {@code scripts/keep_types.py} keeps each
-     * required in the models, so no generated type moves before a major; the decoder accepts an
-     * answer without one and still refuses one that carries it as null or as the wrong type, and an
-     * object it does carry is still held to its own {@link #MEMBERS}.
+     * {@code type}, the company and the abuse contact). The models mark each nullable and every
+     * accessor reads one left out as absent; the decoder accepts an answer without one and still
+     * refuses one that carries it as null or as the wrong type, and an object it does carry is
+     * still held to its own {@link #MEMBERS}.
      */
     static final Map<Class<?>, List<String>> PLAN_MEMBERS = Map.of(
             LookupResponse.class, List.of("is_bot", "is_carrier", "is_satellite", "is_ssh", "is_smtp", "is_web",

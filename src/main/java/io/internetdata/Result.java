@@ -34,11 +34,12 @@ import java.util.Optional;
  * could not check", so empty and {@code false} are genuinely different answers: empty is "not in
  * your plan", {@code false} is "checked, and no". Call {@code orElse(false)} on the Optional
  * for the common case where you only care whether the address is flagged. A member every plan
- * answers is returned as it is. The bot, carrier, satellite and service flags are the exception:
- * they are plain booleans, false where the answer leaves them out, and {@link #raw()} tells that from
- * a false answer, since its getter is null there. So are {@link #company()} and {@link #abuse()}:
- * the basics a lookup with no key answers do not carry them, so an answer without one reads an
- * empty object, never null, and {@link #raw()} holds null there too.
+ * answers is returned as it is. The eight flags past {@link #isAnycast()}, {@link #company()} and
+ * {@link #abuse()} are Optionals too, empty where the answer leaves them out, and a nested member
+ * the answer leaves out, such as {@code asn().getType()}, reads null.
+ *
+ * <p>An answer with {@link #capReached()} true is never handed back by a lookup: it raises
+ * {@link CappedAnswerException.ForAddress}, whose {@code result()} is this class.
  *
  * <p>A detail object that is present but empty means the flag above it is false, as an empty
  * {@link #web()} does. A populated one always carries every one of its keys. Inside the objects
@@ -207,10 +208,10 @@ public final class Result {
     /**
      * In Bot IP: an automated client's address, such as a search engine's or an AI company's crawler,
      * an uptime monitor, an internet scanner or a webhook sender. On a paid plan or a free key's full
-     * answers, false where the answer leaves it out; {@link #bot()} says whose.
+     * answers, empty where the answer leaves it out; {@link #bot()} says whose.
      */
-    public boolean isBot() {
-        return Boolean.TRUE.equals(raw.getIsBot());
+    public Optional<Boolean> isBot() {
+        return Optional.ofNullable(raw.getIsBot());
     }
 
     public boolean isAnycast() {
@@ -219,58 +220,58 @@ public final class Result {
 
     /**
      * In Carrier IP: a mobile carrier's address space. On a paid plan or a free key's full answers,
-     * false where the answer leaves it out.
+     * empty where the answer leaves it out.
      */
-    public boolean isCarrier() {
-        return Boolean.TRUE.equals(raw.getIsCarrier());
+    public Optional<Boolean> isCarrier() {
+        return Optional.ofNullable(raw.getIsCarrier());
     }
 
     /**
      * In Satellite IP: a satellite operator's address space. On a paid plan or a free key's full
-     * answers, false where the answer leaves it out.
+     * answers, empty where the answer leaves it out.
      */
-    public boolean isSatellite() {
-        return Boolean.TRUE.equals(raw.getIsSatellite());
+    public Optional<Boolean> isSatellite() {
+        return Optional.ofNullable(raw.getIsSatellite());
     }
 
     /**
-     * In SSH IP: an SSH server answered here. On a paid plan or a free key's full answers, false where
+     * In SSH IP: an SSH server answered here. On a paid plan or a free key's full answers, empty where
      * the answer leaves it out.
      */
-    public boolean isSsh() {
-        return Boolean.TRUE.equals(raw.getIsSsh());
+    public Optional<Boolean> isSsh() {
+        return Optional.ofNullable(raw.getIsSsh());
     }
 
     /**
-     * In SMTP IP: a mail server answered here. On a paid plan or a free key's full answers, false
+     * In SMTP IP: a mail server answered here. On a paid plan or a free key's full answers, empty
      * where the answer leaves it out.
      */
-    public boolean isSmtp() {
-        return Boolean.TRUE.equals(raw.getIsSmtp());
+    public Optional<Boolean> isSmtp() {
+        return Optional.ofNullable(raw.getIsSmtp());
     }
 
     /**
      * In Web IP: a web server answered here on port 80 or 443. On a paid plan or a free key's full
-     * answers, false where the answer leaves it out.
+     * answers, empty where the answer leaves it out.
      */
-    public boolean isWeb() {
-        return Boolean.TRUE.equals(raw.getIsWeb());
+    public Optional<Boolean> isWeb() {
+        return Optional.ofNullable(raw.getIsWeb());
     }
 
     /**
      * In DNS Resolver IP: an open DNS resolver answered here. On a paid plan or a free key's full
-     * answers, false where the answer leaves it out.
+     * answers, empty where the answer leaves it out.
      */
-    public boolean isDnsResolver() {
-        return Boolean.TRUE.equals(raw.getIsDnsResolver());
+    public Optional<Boolean> isDnsResolver() {
+        return Optional.ofNullable(raw.getIsDnsResolver());
     }
 
     /**
      * In BitTorrent IP: a BitTorrent client was seen here in the last 90 days. On a paid plan or a
-     * free key's full answers, false where the answer leaves it out.
+     * free key's full answers, empty where the answer leaves it out.
      */
-    public boolean isBittorrent() {
-        return Boolean.TRUE.equals(raw.getIsBittorrent());
+    public Optional<Boolean> isBittorrent() {
+        return Optional.ofNullable(raw.getIsBittorrent());
     }
 
     public Optional<ClassDetail> vpn() {
@@ -365,14 +366,11 @@ public final class Result {
     }
 
     /**
-     * The organization the address is assigned to. On a paid plan or a free key's full answers; an
-     * answer without it, such as a lookup with no key, reads an empty {@link Company}: its name and
-     * domain are empty strings and its other members null, never a null object. {@link #raw()} holds
-     * null there.
+     * The organization the address is assigned to. On a paid plan or a free key's full answers;
+     * empty for an answer without it, such as a lookup with no key.
      */
-    public Company company() {
-        Company company = raw.getCompany();
-        return company != null ? company : new Company().name("").domain("");
+    public Optional<Company> company() {
+        return Optional.ofNullable(raw.getCompany());
     }
 
     /** The name the address's reverse DNS record points to, empty when it has none. */
@@ -381,13 +379,11 @@ public final class Result {
     }
 
     /**
-     * Where to report abuse from the address. On a paid plan or a free key's full answers; an answer
-     * without it, such as a lookup with no key, reads an empty {@link AbuseContact}: its email is an
-     * empty string and its other members null, never a null object. {@link #raw()} holds null there.
+     * Where to report abuse from the address. On a paid plan or a free key's full answers; empty
+     * for an answer without it, such as a lookup with no key.
      */
-    public AbuseContact abuse() {
-        AbuseContact abuse = raw.getAbuse();
-        return abuse != null ? abuse : new AbuseContact().email("");
+    public Optional<AbuseContact> abuse() {
+        return Optional.ofNullable(raw.getAbuse());
     }
 
     public Optional<Whois> whois() {
@@ -412,17 +408,11 @@ public final class Result {
     }
 
     /**
-     * On answers to a key on the free plan only: {@code false} while its organization's full answers
-     * for the UTC day last, {@code true} once the answer has the basics.
-     */
-    public Optional<Boolean> trialExpired() {
-        return Optional.ofNullable(raw.getTrialExpired());
-    }
-
-    /**
-     * On answers to a key on a paid plan only: {@code false} while the answer has every field,
-     * {@code true} once its organization's overage cap is reached and the answer has the basics.
-     * Lookups answered past the cap are not billed.
+     * On every answer to a key, and on no other: {@code false} while the answer has every field,
+     * {@code true} once its organization's allowance is used (a free key's full answers for the UTC
+     * day, a paid key's quota or overage cap) and the answer has the basics. A lookup raises
+     * {@link CappedAnswerException} for a {@code true}, so this reads {@code true} only on
+     * {@code result()} of that error.
      */
     public Optional<Boolean> capReached() {
         return Optional.ofNullable(raw.getCapReached());

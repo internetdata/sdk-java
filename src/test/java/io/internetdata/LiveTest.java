@@ -46,9 +46,9 @@ class LiveTest {
             assertTrue(notTor.web().isEmpty(), "an answer without a key must withhold web");
             assertNull(notTor.location().getCity(), "an answer without a key must withhold the city");
             assertFalse(notTor.location().getCountry().isEmpty(), "every plan answers the country");
-            // Not in the basics either, and empty rather than null.
-            assertEquals("", notTor.company().getName(), "an answer without a key has no company");
-            assertEquals("", notTor.abuse().getEmail(), "an answer without a key has no abuse contact");
+            // Not in the basics either.
+            assertTrue(notTor.company().isEmpty(), "an answer without a key has no company");
+            assertTrue(notTor.abuse().isEmpty(), "an answer without a key has no abuse contact");
 
             Result bogon = client.lookup("192.168.1.1");
             assertTrue(bogon.isBogon());

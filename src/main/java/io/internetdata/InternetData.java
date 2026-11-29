@@ -62,7 +62,7 @@ public final class InternetData implements AutoCloseable {
     // size.
     private static final int BATCH_MAX = 1000;
 
-    // The longest a cached answer with trial_expired or cap_reached true is kept.
+    // The longest a cached answer with cap_reached true is kept.
     static final Duration REDUCED_LIFE = Duration.ofSeconds(60);
 
     // The OAuth server's host is the API's apex: `api.` dropped and `api-<env>.` becoming `<env>.`.
@@ -149,6 +149,10 @@ public final class InternetData implements AutoCloseable {
      * <p>A bogon is answered locally and never reaches the network. Everything else is served, then
      * cached for this instance.
      *
+     * @throws CappedAnswerException.ForAddress {@link ErrorKind#QUOTA_EXCEEDED}, never retried, for
+     *     an answer with {@code cap_reached} true, fresh or from the cache: the organization's
+     *     lookups with every field are used up, and {@code result()} holds the answer, with the
+     *     basics.
      * @throws InternetDataException {@link ErrorKind#BAD_REQUEST}, before anything is sent, for a
      *     string that is not an IP address: look up an AS with {@link #lookupAsn(long)}, and a domain
      *     with {@link #lookupDomain(String)}.
@@ -178,7 +182,7 @@ public final class InternetData implements AutoCloseable {
                 // the board, so a miss here with nothing on the board means nobody is asking.
                 Result hit = cache.getIfPresent(carried);
                 if (hit != null) {
-                    return hit;
+                    return CappedAnswerException.check(hit);
                 }
                 flight = flights.get(carried);
                 if (flight == null) {
@@ -203,7 +207,8 @@ public final class InternetData implements AutoCloseable {
         }
     }
 
-    // One GET for one address, cached once it answers.
+    // One GET for one address, cached once it answers, a capped answer too: it raises after it is
+    // cached, so a repeat within its minute raises again without a request.
     private Result fetch(String ip, LookupOptions options) {
         LookupApi wire = lookupApi(options);
         Result result = Wire.execute(retries(options),
@@ -211,7 +216,7 @@ public final class InternetData implements AutoCloseable {
         if (cache != null) {
             cache.put(ip, result);
         }
-        return result;
+        return CappedAnswerException.check(result);
     }
 
     // Waits for a request another call is making, interruptibly: its failure is this call's
@@ -268,12 +273,15 @@ public final class InternetData implements AutoCloseable {
      *
      * <p>Deliberately NOT cached. The cache is keyed by address, and which address this is IS the
      * question: a machine that moves between networks would otherwise be told where it used to be.
+     *
+     * @throws CappedAnswerException.ForAddress for an answer with {@code cap_reached} true, as
+     *     {@link #lookup(String, LookupOptions)} does.
      */
     public Result myIp(LookupOptions options) {
         Objects.requireNonNull(options, "options");
         LookupApi wire = lookupApi(options);
-        return Wire.execute(retries(options),
-                () -> Result.of(Wire.answer(wire.lookupMyIpWithHttpInfo(null), "lookup answer")));
+        return CappedAnswerException.check(Wire.execute(retries(options),
+                () -> Result.of(Wire.answer(wire.lookupMyIpWithHttpInfo(null), "lookup answer"))));
     }
 
     public CompletableFuture<Result> myIpAsync() {
@@ -341,13 +349,15 @@ public final class InternetData implements AutoCloseable {
      *
      * <p>The number is sent as given, and the API refuses one it cannot read as a
      * {@link ErrorKind#BAD_REQUEST}. Not cached, and not batched.
+     *
+     * @throws CappedAnswerException.ForAsn for an answer with {@code cap_reached} true.
      */
     public AsnResult lookupAsn(long asn, LookupOptions options) {
         Objects.requireNonNull(options, "options");
         LookupApi wire = lookupApi(options);
         String number = Long.toString(asn);
-        return Wire.execute(retries(options),
-                () -> AsnResult.of(Wire.answer(wire.lookupAsnWithHttpInfo(number), "AS answer")));
+        return CappedAnswerException.check(Wire.execute(retries(options),
+                () -> AsnResult.of(Wire.answer(wire.lookupAsnWithHttpInfo(number), "AS answer"))));
     }
 
     public CompletableFuture<AsnResult> lookupAsnAsync(long asn) {
@@ -368,13 +378,15 @@ public final class InternetData implements AutoCloseable {
      *
      * <p>The domain is sent as given, escaped for the path; the API normalizes it, and refuses one
      * it cannot read as a {@link ErrorKind#BAD_REQUEST}. Not cached, and not batched.
+     *
+     * @throws CappedAnswerException.ForDomain for an answer with {@code cap_reached} true.
      */
     public DomainResult lookupDomain(String domain, LookupOptions options) {
         Objects.requireNonNull(domain, "domain");
         Objects.requireNonNull(options, "options");
         LookupApi wire = lookupApi(options);
-        return Wire.execute(retries(options),
-                () -> DomainResult.of(Wire.answer(wire.lookupDomainWithHttpInfo(domain), "domain answer")));
+        return CappedAnswerException.check(Wire.execute(retries(options),
+                () -> DomainResult.of(Wire.answer(wire.lookupDomainWithHttpInfo(domain), "domain answer"))));
     }
 
     public CompletableFuture<DomainResult> lookupDomainAsync(String domain) {
@@ -406,7 +418,9 @@ public final class InternetData implements AutoCloseable {
      * first seen in the input. The batch endpoint needs a paid plan: without a key every address in
      * a request of two or more carries an {@link ErrorKind#UNAUTHORIZED} error, and a free-plan
      * key's request of two or more a {@link ErrorKind#BAD_REQUEST} (HTTP 402). A request of one
-     * address is answered as its lookup would be.
+     * address is answered as its lookup would be. An entry answered with {@code cap_reached} true
+     * is that address's {@link CappedAnswerException.ForAddress}, fresh or from the cache, and the
+     * batch still returns.
      */
     public LinkedHashMap<String, BatchResult> lookupBatch(Collection<String> ips, BatchOptions options) {
         Objects.requireNonNull(ips, "ips");
@@ -444,7 +458,7 @@ public final class InternetData implements AutoCloseable {
                 synchronized (flights) {
                     Result hit = cache.getIfPresent(ip);
                     if (hit != null) {
-                        answers.put(ip, BatchResult.found(hit));
+                        answers.put(ip, entryOf(hit));
                         continue;
                     }
                     CompletableFuture<Result> inAir = flights.get(ip);
@@ -674,7 +688,7 @@ public final class InternetData implements AutoCloseable {
                 if (cache != null) {
                     cache.put(ip, result);
                 }
-                out.put(ip, BatchResult.found(result));
+                out.put(ip, entryOf(result));
                 continue;
             }
             BatchLookupError entry = failed.get(ip);
@@ -687,6 +701,13 @@ public final class InternetData implements AutoCloseable {
                     ErrorKind.SERVER_ERROR, "the batch answer did not include " + ip, 200, null, null)));
         }
         return out;
+    }
+
+    // An entry's outcome: its answer, or the capped answer's error, as a failing address's is.
+    private static BatchResult entryOf(Result result) {
+        return result.capReached().orElse(false)
+                ? BatchResult.failed(new CappedAnswerException.ForAddress(result))
+                : BatchResult.found(result);
     }
 
     private static Map<String, BatchResult> failedChunk(List<String> chunk, InternetDataException error) {
@@ -706,7 +727,7 @@ public final class InternetData implements AutoCloseable {
     }
 
     // How long a cached answer lives: the client's TTL, but a minute at most for one whose
-    // trial_expired or cap_reached is true. That answer is the reduced one until an upgrade, a raised
+    // cap_reached is true. That answer is the reduced one until an upgrade, a raised
     // cap, the next UTC day on the free plan or a paid plan's new window ends it, so a whole TTL would
     // keep serving it after any of them; it stays cached for that minute, so a busy address does not
     // go to the API on every repeat. An answer that replaces another takes its own life, and reading
@@ -719,7 +740,7 @@ public final class InternetData implements AutoCloseable {
         }
 
         private long lifeOf(Result result) {
-            boolean reduced = result.trialExpired().orElse(false) || result.capReached().orElse(false);
+            boolean reduced = result.capReached().orElse(false);
             return reduced ? Math.min(ttl, REDUCED_LIFE.toNanos()) : ttl;
         }
 
@@ -817,10 +838,10 @@ public final class InternetData implements AutoCloseable {
         }
 
         /**
-         * How long an answer stays fresh. Default 1 hour. An answer whose {@code trial_expired} or
-         * {@code cap_reached} is true is kept a minute at most, or this long when it is shorter:
-         * it is the reduced answer only until an upgrade, a raised cap, the next UTC day on the free
-         * plan or a paid plan's new window ends it.
+         * How long an answer stays fresh. Default 1 hour. An answer whose {@code cap_reached} is
+         * true is kept a minute at most, or this long when it is shorter: it is the reduced answer
+         * only until an upgrade, a raised cap, the next UTC day on the free plan or a paid plan's
+         * new window ends it. Each lookup that finds it cached raises again.
          */
         public Builder cacheTtl(Duration cacheTtl) {
             this.cacheTtl = Objects.requireNonNull(cacheTtl, "cacheTtl");
