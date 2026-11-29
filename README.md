@@ -25,7 +25,7 @@ Requires Java 17 or newer. HTTP is the JDK's own `java.net.http.HttpClient`, so 
 
 ## Usage
 
-**No API key needed to start.** Unlimited, the free plan, answers the Tor, relay and anycast flags, `location` to the country, `asn`, `company`, `hostname` and the abuse email, with no daily or monthly cap, with a key or without one.
+**No API key needed to try.** A lookup without a key answers the basics: the Tor, relay and anycast flags, `location` to the country, `asn` and `hostname`. The company and its abuse contact are not in the basics; a free key's full answers and a paid plan carry them. A free key answers more, every field on your organization's first lookups each UTC day and then the basics.
 
 ```java
 import io.internetdata.InternetData;
@@ -43,7 +43,7 @@ Build the client once and keep it. It owns a connection pool, a cache and a thre
 
 ### With an API key
 
-A paid plan answers every field: `is_vpn`, the four proxy flags, `is_hosting`, `is_cdn`, the bot, carrier, satellite and service flags, the detail behind each flag (`bot` names whose bot uses the address), the city and coordinates, whois and more. Its quotas differ only in how many lookups they include, and a free account tries every field. Create a key in the [console](https://app.internetdata.io), then pass it in:
+A paid plan answers every field: `is_vpn`, the four proxy flags, `is_hosting`, `is_cdn`, the bot, carrier, satellite and service flags, the detail behind each flag (`bot` names whose bot uses the address), the city and coordinates, the company and its abuse contact, whois and more. Its quotas differ only in how many lookups they include, and a free key answers every field on your organization's first lookups each UTC day. Create a key in the [console](https://app.internetdata.io), then pass it in:
 
 ```java
 InternetData client = InternetData.create(System.getenv("INTERNETDATA_API_KEY"));
@@ -51,7 +51,7 @@ InternetData client = InternetData.create(System.getenv("INTERNETDATA_API_KEY"))
 Result result = client.lookup("146.70.116.130");
 System.out.println(result.isVpn());                       // Optional[true], on a paid plan
 System.out.println(result.vpn().get().getProvider());     // the VPN service, on a paid plan
-System.out.println(result.location().getCity());          // null on Unlimited
+System.out.println(result.location().getCity());          // null in the basics
 ```
 
 ### AS numbers and domains
@@ -86,7 +86,7 @@ System.out.println(acct.getUsage().getRequests());  // 580
 System.out.println(acct.getUsage().getWindowEnd()); // when the allowance resets
 ```
 
-Usage counts against the anniversary of your subscription on a paid plan, not the calendar month and not the billing period, and against its trial on the free plan; it is the same number a lookup is gated on. `getHardLimit()` is `null` on an uncapped plan, which is not the same as zero.
+Usage counts against the anniversary of your subscription on a paid plan, not the calendar month and not the billing period, and against the UTC day on the free plan; it is the same number a lookup is gated on. `getHardLimit()` is `null` on an uncapped plan, which is not the same as zero.
 
 `myIpAsync()` and `myEntitlementAsync()` return a `CompletableFuture` of the same thing.
 
@@ -144,7 +144,7 @@ InternetData client = InternetData.builder()
 InternetData clientNoCache = InternetData.builder().cacheEnabled(false).build();
 ```
 
-An answer with `trialExpired()` or `capReached()` true is cached for a minute at most, so a renewed trial or a raised cap reaches you within a minute.
+An answer with `trialExpired()` or `capReached()` true is cached for a minute at most, so the next day's full answers or a raised cap reach you within a minute.
 
 ### Private and reserved addresses
 
@@ -187,7 +187,7 @@ try {
 
 `kind()` is one of `BAD_REQUEST`, `UNAUTHORIZED`, `FORBIDDEN`, `RATE_LIMITED`, `QUOTA_EXCEEDED`, `SERVER_ERROR` or `NETWORK`. `getMessage()` is the API's own word where it sent one, so a database refusal reads `NOT_LICENSED` or `LICENSE_EXPIRED` rather than "403".
 
-Note that `RATE_LIMITED` and `QUOTA_EXCEEDED` both arrive as HTTP 429 and are not the same thing. A rate limit carries `Retry-After`, so retrying later works, and the library retries it for you, as it does 5xx and transport failures; one without it is `QUOTA_EXCEEDED`, and the library never retries it, nor any other client error. The API itself always sends `Retry-After` with a 429, so that one comes from something in between, such as a proxy; a paid key past its overage cap gets `capReached()` instead.
+Note that `RATE_LIMITED` and `QUOTA_EXCEEDED` both arrive as HTTP 429 and are not the same thing. A rate limit carries `Retry-After`, so retrying later works, and the library retries it for you, as it does 5xx and transport failures; one without it is `QUOTA_EXCEEDED`, and the library never retries it, nor any other client error. A lookup without a key, once its address has used its allowance for the UTC day, is one, and a free key answers past it; a paid key past its overage cap gets `capReached()` instead.
 
 ### Timeouts
 
@@ -342,12 +342,13 @@ Each redirect URI must be https on a public host name, or http on a loopback add
 
 ### Absent is not false
 
-Unlimited leaves out `isVpn()`, the four proxy flags, `isHosting()` and `isCdn()`, the bot, carrier, satellite and service flags, the detail behind every flag but Tor's and relay's, whois and `hostedDomains()`, and inside `location()` the city, region and coordinates; a free-plan key's answer carries `trialExpired()`, true once its trial is spent. A paid key's carries `capReached()`, true once its organization's overage cap is reached, when the answer has Unlimited's fields and isn't billed. Every member a plan may leave out is an `Optional`, where empty means "not in your plan" rather than "checked, and no", and one inside `location()`, `asn()`, `company()` or `abuse()` is null. The exception is the bot, carrier, satellite and service flags (`isBot()`, `isCarrier()`, `isSatellite()`, `isSsh()`, `isSmtp()`, `isWeb()`, `isDnsResolver()` and `isBittorrent()`): they stay plain booleans, `false` on a plan without them, and `raw()` holds `null` there.
+The basics leave out `isVpn()`, the four proxy flags, `isHosting()` and `isCdn()`, the bot, carrier, satellite and service flags, the detail behind every flag but Tor's and relay's, the company, the abuse contact, whois and `hostedDomains()`, and inside `location()` the city, region and coordinates; a free key's answer carries `trialExpired()`, true once your organization's full answers for the UTC day are used, so the answer has the basics. A paid key's carries `capReached()`, true once its organization's overage cap is reached, when the answer has the basics and isn't billed. Every member a plan may leave out is an `Optional`, where empty means "not in your plan" rather than "checked, and no", and one inside `location()`, `asn()`, `company()` or `abuse()` is null. Three kinds keep their type instead: the bot, carrier, satellite and service flags (`isBot()`, `isCarrier()`, `isSatellite()`, `isSsh()`, `isSmtp()`, `isWeb()`, `isDnsResolver()` and `isBittorrent()`) stay plain booleans, `false` where the answer leaves them out; `asn().getType()` stays a `String`, null there; and `company()` and `abuse()` stay a `Company` and an `AbuseContact`, read empty (the name and domain, or the email, empty strings, the rest null) where the answer leaves them out. `raw()` holds `null` for each of them there.
 
 ```java
 result.isVpn().orElse(false);         // when you only want the flag
-result.isVpn().isEmpty();             // on Unlimited: not in your plan
-result.trialExpired().orElse(false);  // a free-plan key's trial is spent
+result.isVpn().isEmpty();             // in the basics: not in your plan
+result.company().getName();           // "" where the answer has no company
+result.trialExpired().orElse(false);  // a free key's full answers for the day are used
 result.capReached().orElse(false);    // a paid key is past its overage cap
 ```
 
