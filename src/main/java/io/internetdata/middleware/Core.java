@@ -1,17 +1,21 @@
 package io.internetdata.middleware;
 
 import io.internetdata.Bogon;
+import io.internetdata.CappedAnswerException;
 import io.internetdata.LookupOptions;
 import io.internetdata.Result;
 import io.internetdata.InternetData;
 import io.internetdata.InternetDataException;
 
+import java.time.Duration;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Function;
+import java.util.function.LongSupplier;
 
 /**
  * The framework-agnostic half of a web middleware: resolve a client address, classify it, and
@@ -23,6 +27,9 @@ import java.util.function.Function;
  */
 public final class Core<R> {
     private static final System.Logger LOG = System.getLogger("io.internetdata");
+    // The most often a capped answer is logged: a site that fails open under a spent allowance sees
+    // every request fail the same way, and one line a request would be an outage of its own.
+    private static final long CAPPED_LOG_EVERY = Duration.ofMinutes(1).toNanos();
 
     private final Options<R> options;
     private final InternetData client;
@@ -30,11 +37,20 @@ public final class Core<R> {
     private final Function<R, String> selector;
     private final List<Map<String, Object>> condition;
     private final Set<String> warned = Collections.newSetFromMap(new ConcurrentHashMap<>());
+    private final LongSupplier nanos;
+    // When a capped answer was last logged, on nanos; null before the first.
+    private final AtomicReference<Long> cappedLoggedAt = new AtomicReference<>();
 
     /**
      * @param defaultIpSelector the framework's own accessor, used when the caller named none.
      */
     public Core(Options<R> options, Function<R, String> defaultIpSelector) {
+        this(options, defaultIpSelector, System::nanoTime);
+    }
+
+    // The clock the capped log's minute counts on, for a test to move.
+    Core(Options<R> options, Function<R, String> defaultIpSelector, LongSupplier nanos) {
+        this.nanos = nanos;
         Condition.validate(options.blockCondition);
         this.options = options;
         this.condition = options.blockCondition;
@@ -68,8 +84,10 @@ public final class Core<R> {
      * Classify one request. Answers null when {@code skip} claimed it.
      *
      * <p>A failed LOOKUP is not thrown: it lands on {@link Lookup#error()} and the request is let
-     * through. What CAN throw is a misconfiguration - a condition naming a member the plan does not
-     * serve, with {@code onMissingField} set to THROW.
+     * through. A capped answer is a failed lookup: nothing is attached, {@code failClosed} refuses,
+     * and it is logged at error level, naming {@code quota_exceeded}, at most once a minute for this
+     * instance. What CAN throw is a misconfiguration - a condition naming a member the plan does
+     * not serve, with {@code onMissingField} set to THROW.
      */
     public Lookup evaluate(R request) {
         if (options.skip != null && options.skip.test(request)) {
@@ -96,6 +114,9 @@ public final class Core<R> {
         try {
             result = client.lookup(ip, lookupOptions);
         } catch (InternetDataException e) {
+            if (e instanceof CappedAnswerException) {
+                logCapped(e);
+            }
             return new Lookup(options.failClosed, ip, null, e);
         }
         if (condition != null) {
@@ -120,6 +141,24 @@ public final class Core<R> {
             throw new IllegalStateException("internetdata: " + message);
         }
         warn(message);
+    }
+
+    // Loud, since a spent allowance leaves every request without its lookup and nothing else says so,
+    // and rare, once a minute however many requests fail open.
+    private void logCapped(InternetDataException error) {
+        long now = nanos.getAsLong();
+        Long last = cappedLoggedAt.get();
+        if (last != null && now - last < CAPPED_LOG_EVERY) {
+            return;
+        }
+        if (!cappedLoggedAt.compareAndSet(last, now)) {
+            return;
+        }
+        LOG.log(System.Logger.Level.ERROR, "internetdata: quota_exceeded: " + error.getMessage() + ". "
+                + (options.failClosed
+                        ? "Requests are refused (failClosed) until an upgrade, a raised cap or the next allowance window."
+                        : "Requests are let through with no lookup attached until an upgrade, a raised cap or the next allowance window.")
+                + " Logged at most once a minute.");
     }
 
     // A misconfiguration is the same on every request, so saying so once is a warning and saying
