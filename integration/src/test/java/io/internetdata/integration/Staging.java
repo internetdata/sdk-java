@@ -8,7 +8,6 @@ import static org.junit.jupiter.api.Assertions.fail;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
-import io.internetdata.CappedAnswerException;
 import io.internetdata.InternetData;
 import io.internetdata.Result;
 
@@ -50,18 +49,21 @@ final class Staging {
     static final Set<String> EVERY_PLAN = Set.of("ip", "is_bogon", "is_tor", "is_relay", "is_anycast", "tor",
             "relay", "location", "asn", "hostname");
 
+    /**
+     * The objects an answer may leave out and the client then reads empty, never null, by the members
+     * the spec requires of each: a lookup without a key carries neither.
+     */
+    static final Map<String, Set<String>> EMPTY_WHEN_ABSENT = Map.of(
+            "company", Set.of("name", "domain"), "abuse", Set.of("email"));
+
     /** The wire name of every member a plan may leave out, mapped to the accessor the client puts it on. */
     static final Map<String, Function<Result, Optional<?>>> ACCESSORS = accessors();
 
     /** The client, and the recorder underneath it. */
     record Probe(InternetData client, RecordingHttpClient recorder) {}
 
-    /**
-     * One lookup's answer, alongside what the wire actually carried. {@code capped} is a keyed lookup
-     * that raised {@code quota_exceeded}: the organization's lookups with every field were used up,
-     * and {@code result} is the basics the error carries.
-     */
-    record Answer(String baseUrl, Result result, Map<String, Object> raw, boolean carriedKey, boolean capped) {}
+    /** One lookup's answer, alongside what the wire actually carried. */
+    record Answer(String baseUrl, Result result, Map<String, Object> raw, boolean carriedKey) {}
 
     private static final Map<String, Answer> ANSWERS = new ConcurrentHashMap<>();
     private static final ObjectMapper MAPPER = new ObjectMapper()
@@ -127,19 +129,9 @@ final class Staging {
         });
     }
 
-    // A key whose organization has spent the day's full lookups raises with the basics as the error's
-    // result: either way the answer is read, and which one a run sees is asserted by relation.
     private static Answer answerOn(Probe probe, String baseUrl) {
-        Result result;
-        boolean capped = false;
-        try {
-            result = probe.client().lookup(PROBE);
-        } catch (CappedAnswerException.ForAddress error) {
-            result = error.result();
-            capped = true;
-        }
-        return new Answer(baseUrl, result, jsonBody(probe.recorder(), "/" + PROBE),
-                probe.recorder().carriedKey(), capped);
+        Result result = probe.client().lookup(PROBE);
+        return new Answer(baseUrl, result, jsonBody(probe.recorder(), "/" + PROBE), probe.recorder().carriedKey());
     }
 
     /**
@@ -149,7 +141,7 @@ final class Staging {
      * the absent-versus-false contract at once: a member the plan includes must survive the mapping,
      * {@code false} and all, and one it does not must read as empty rather than as a plausible
      * {@code false}. Inside the objects every plan answers, the members decoded are exactly the
-     * members served, and a company or an abuse contact the answer carries decodes what was served.
+     * members served, and a company or an abuse contact the answer leaves out reads an empty one.
      */
     static void assertShape(Answer answer) {
         Map<String, Object> raw = answer.raw();
@@ -175,23 +167,14 @@ final class Staging {
         shared.put("asn", result.asn());
         shared.forEach((member, decoded) -> assertEquals(membersOf(raw.get(member)), membersOf(decoded),
                 where + ": " + member + " decoded other members than were served"));
-        Map<String, Optional<?>> optional = new LinkedHashMap<>();
+        Map<String, Object> optional = new LinkedHashMap<>();
         optional.put("company", result.company());
         optional.put("abuse", result.abuse());
-        optional.forEach((member, decoded) -> {
-            if (raw.containsKey(member)) {
-                assertEquals(membersOf(raw.get(member)), membersOf(decoded.orElseThrow()),
-                        where + ": " + member + " decoded other members than were served");
-            }
-        });
-        // An answer to a key says whether it is the whole answer, and a keyless one says nothing: the
-        // flag is read off the wire, never inferred, and it matches what the call did.
-        if (answer.carriedKey()) {
-            assertTrue(raw.get("cap_reached") instanceof Boolean, where + ": an answer to a key carries cap_reached");
-            assertEquals(answer.capped(), raw.get("cap_reached"), where + ": the call raised exactly when it was true");
-        } else {
-            assertFalse(raw.containsKey("cap_reached"), where + ": an answer without a key carries no cap_reached");
-        }
+        optional.forEach((member, decoded) -> assertEquals(
+                raw.containsKey(member) ? membersOf(raw.get(member)) : EMPTY_WHEN_ABSENT.get(member),
+                membersOf(decoded),
+                where + ": " + member + (raw.containsKey(member)
+                        ? " decoded other members than were served" : " is not served, so it must read empty")));
     }
 
     /** The members an answer or a model carries, null ones left out. */
@@ -234,16 +217,6 @@ final class Staging {
         map.put("pubproxy", Result::pubproxy);
         map.put("hosting", Result::hosting);
         map.put("cdn", Result::cdn);
-        map.put("is_bot", Result::isBot);
-        map.put("is_carrier", Result::isCarrier);
-        map.put("is_satellite", Result::isSatellite);
-        map.put("is_ssh", Result::isSsh);
-        map.put("is_smtp", Result::isSmtp);
-        map.put("is_web", Result::isWeb);
-        map.put("is_dns_resolver", Result::isDnsResolver);
-        map.put("is_bittorrent", Result::isBittorrent);
-        map.put("company", Result::company);
-        map.put("abuse", Result::abuse);
         map.put("carrier", Result::carrier);
         map.put("satellite", Result::satellite);
         map.put("ssh", Result::ssh);
@@ -254,7 +227,7 @@ final class Staging {
         map.put("whois", Result::whois);
         map.put("rwhois", Result::rwhois);
         map.put("hosted_domains", Result::hostedDomains);
-        map.put("cap_reached", Result::capReached);
+        map.put("trial_expired", Result::trialExpired);
         return Map.copyOf(map);
     }
 
