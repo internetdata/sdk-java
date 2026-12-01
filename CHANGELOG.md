@@ -2,7 +2,7 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. Releases before 2.1.1 are described by their release commits.
 
-## Unreleased
+## 4.0.0 - 2026-12-01
 
 ### Breaking changes
 
@@ -15,6 +15,7 @@ What each release changed for you, newest first. Each line is a commit's summary
 ### Fixes
 
 - Re-pin the spec to 2026.11.27, and drop the trial's UTC month from the Javadoc ([`db86eda`](https://github.com/internetdata/sdk-java/commit/db86eda65cf9cb4e45503de1a55142612e23af77))
+- Spec 2026.11.29: the account endpoints take an OAuth token, members typed ([`ff050d3`](https://github.com/internetdata/sdk-java/commit/ff050d39739b38c85845946160a9490df411c9c1))
 
 ## 3.0.0 - 2026-11-26
 
