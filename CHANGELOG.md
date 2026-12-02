@@ -7,6 +7,7 @@ What each release changed for you, newest first. Each line is a commit's summary
 ### Features
 
 - Send a visitor's user agent with a lookup or a batch ([`e9df8d6`](https://github.com/internetdata/sdk-java/commit/e9df8d6c73450c41a729562bc790884561398dc9))
+- Middleware: let a verified crawler through with allowBots ([`55cd8c2`](https://github.com/internetdata/sdk-java/commit/55cd8c2ecdd676c9c68fdf65ccab7c9e3b7784b0))
 
 ## 4.0.0 - 2026-12-01
 
