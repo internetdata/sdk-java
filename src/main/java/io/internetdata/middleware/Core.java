@@ -6,11 +6,14 @@ import io.internetdata.LookupOptions;
 import io.internetdata.Result;
 import io.internetdata.InternetData;
 import io.internetdata.InternetDataException;
+import io.internetdata.model.UserAgentVerdict;
 
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicReference;
@@ -26,6 +29,9 @@ import java.util.function.LongSupplier;
  * for Java rather than once per framework.
  */
 public final class Core<R> {
+    /** The most crawler agents one address is looked up with while it is remembered. */
+    public static final int MAX_AGENTS_PER_ADDRESS = 4;
+
     private static final System.Logger LOG = System.getLogger("io.internetdata");
     // The most often a capped answer is logged: a site that fails open under a spent allowance sees
     // every request fail the same way, and one line a request would be an outage of its own.
@@ -35,6 +41,8 @@ public final class Core<R> {
     private final InternetData client;
     private final LookupOptions lookupOptions;
     private final Function<R, String> selector;
+    private final Function<R, String> userAgentOf;
+    private final CrawlerAgents agents;
     private final List<Map<String, Object>> condition;
     private final Set<String> warned = Collections.newSetFromMap(new ConcurrentHashMap<>());
     private final LongSupplier nanos;
@@ -45,16 +53,33 @@ public final class Core<R> {
      * @param defaultIpSelector the framework's own accessor, used when the caller named none.
      */
     public Core(Options<R> options, Function<R, String> defaultIpSelector) {
-        this(options, defaultIpSelector, System::nanoTime);
+        this(options, defaultIpSelector, null);
+    }
+
+    /**
+     * @param defaultIpSelector the framework's own accessor, used when the caller named none.
+     * @param userAgentOf the request's {@code User-Agent} header, null when absent, which {@link
+     *     Options#allowBots} sends with a lookup when it names a crawler.
+     * @throws IllegalArgumentException when {@code allowBots} is on and {@code userAgentOf} is null.
+     */
+    public Core(Options<R> options, Function<R, String> defaultIpSelector, Function<R, String> userAgentOf) {
+        this(options, defaultIpSelector, userAgentOf, System::nanoTime);
     }
 
     // The clock the capped log's minute counts on, for a test to move.
-    Core(Options<R> options, Function<R, String> defaultIpSelector, LongSupplier nanos) {
+    Core(Options<R> options, Function<R, String> defaultIpSelector, Function<R, String> userAgentOf,
+            LongSupplier nanos) {
         this.nanos = nanos;
         Condition.validate(options.blockCondition);
+        if (options.allowBots && userAgentOf == null) {
+            throw new IllegalArgumentException("internetdata: allowBots sends the request's User-Agent, "
+                    + "so the Core needs a userAgentOf that reads it");
+        }
         this.options = options;
         this.condition = options.blockCondition;
         this.selector = options.ipSelector != null ? options.ipSelector : defaultIpSelector;
+        this.userAgentOf = options.allowBots ? userAgentOf : null;
+        this.agents = options.allowBots ? new CrawlerAgents() : null;
 
         if (options.client != null) {
             this.client = options.client;
@@ -73,6 +98,31 @@ public final class Core<R> {
         // Per call rather than only on the client built above, so an injected client is held to
         // the request path's bound too.
         this.lookupOptions = new LookupOptions().retries(options.retries).requestTimeout(options.timeout);
+    }
+
+    /**
+     * Whether a {@code User-Agent} names a crawler, the only kind of agent whose verdict can be {@code
+     * verified} or {@code spoofed}. It errs toward a match, which costs a lookup.
+     */
+    public static boolean namesCrawler(String agent) {
+        String lower = asciiLowerCase(agent);
+        for (String term : Crawlers.TERMS) {
+            if (lower.contains(term)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // A-Z only: a Unicode lowercase would turn the Kelvin sign into a k, and the terms are ASCII.
+    private static String asciiLowerCase(String s) {
+        char[] chars = s.toCharArray();
+        for (int i = 0; i < chars.length; i++) {
+            if (chars[i] >= 'A' && chars[i] <= 'Z') {
+                chars[i] += 'a' - 'A';
+            }
+        }
+        return new String(chars);
     }
 
     /** Whether a condition was configured at all. */
@@ -110,9 +160,14 @@ public final class Core<R> {
                     + "trusted-proxy setting or pass an ipSelector that reads your edge's header.");
         }
 
+        CrawlerAgents.Claim claim = agents == null ? null : agents.claim(ip, userAgentOf.apply(request));
+        String agent = claim == null ? null : claim.agent();
+        LookupOptions perCall = agent != null
+                ? new LookupOptions().retries(options.retries).requestTimeout(options.timeout).userAgent(agent)
+                : lookupOptions;
         Result result;
         try {
-            result = client.lookup(ip, lookupOptions);
+            result = client.lookup(ip, perCall);
         } catch (InternetDataException e) {
             if (e instanceof CappedAnswerException) {
                 logCapped(e);
@@ -120,23 +175,45 @@ public final class Core<R> {
             return new Lookup(options.failClosed, ip, null, e);
         }
         if (condition != null) {
-            reportMissing(result);
+            // A request that sent no agent has no verdict to lack, whatever the plan serves.
+            reportMissing(result, agents != null && agent == null);
         }
-        return new Lookup(
-                condition != null && Condition.matches(condition, result), ip, result, null);
+        if (agent != null && !result.isBogon() && result.userAgent().isEmpty()) {
+            report("allowBots sent the request's User-Agent, and the answer carries no user_agent "
+                    + "verdict, so no crawler can be let through: it needs every field, on a paid plan "
+                    + "or a free key's full answers.");
+        }
+        // A crawler the answer verifies is never refused, whatever the condition says. Past the
+        // address's bound no agent was sent, so only the address's own operator can vouch for it.
+        boolean verified = claim != null && (agent == null
+                ? result.bot().flatMap(b -> Optional.ofNullable(b.getVerified())).orElse(false)
+                : result.userAgent().map(UserAgentVerdict::getVerdict)
+                        .map(UserAgentVerdict.VerdictEnum.VERIFIED::equals).orElse(false));
+        return new Lookup(condition != null && !verified && Condition.matches(condition, result),
+                ip, result, null);
     }
 
-    private void reportMissing(Result result) {
+    private void reportMissing(Result result, boolean noAgentSent) {
         if (options.onMissingField == Options.OnMissingField.IGNORE) {
             return;
         }
-        List<String> missing = Condition.missingMembers(condition, result);
+        List<String> missing = new ArrayList<>(Condition.missingMembers(condition, result));
+        if (noAgentSent) {
+            missing.remove("user_agent");
+        }
         if (missing.isEmpty()) {
             return;
         }
-        String message = "blockCondition names " + String.join(", ", missing)
+        report("blockCondition names " + String.join(", ", missing)
                 + ", which your plan does not include, so those terms can never match. An absent "
-                + "member means \"not in your plan\", not \"checked, and no\".";
+                + "member means \"not in your plan\", not \"checked, and no\".");
+    }
+
+    // A field the answer should carry and does not, handled as onMissingField says.
+    private void report(String message) {
+        if (options.onMissingField == Options.OnMissingField.IGNORE) {
+            return;
+        }
         if (options.onMissingField == Options.OnMissingField.THROW) {
             throw new IllegalStateException("internetdata: " + message);
         }

@@ -56,10 +56,14 @@ public final class Condition {
      * {@code {}} is not a plan gap. A populated object carries every member the plan includes, so a
      * member missing there is one.
      *
-     * <p>A locally answered bogon needs no special case: it is synthesized in the widest shape, so
-     * every member is present and nothing reads as missing.
+     * <p>A bogon's answer reports nothing missing: it is synthesized in the widest shape, so every
+     * member is present but a user agent's verdict, which the API answers for a bogon and the client
+     * does not, and which no plan gap explains.
      */
     public static List<String> missingMembers(List<Map<String, Object>> conditions, Result result) {
+        if (result.isBogon()) {
+            return List.of();
+        }
         Map<String, Object> served = Served.of(result);
         List<String> missing = new ArrayList<>();
         for (Map<String, Object> one : conditions) {

@@ -87,7 +87,7 @@ class CappedAnswerTest {
                 .baseUrl("http://127.0.0.1:" + server.getAddress().getPort())
                 .failClosed(failClosed)
                 .blockCondition(java.util.Map.of("is_vpn", true));
-        return new Core<>(options, request -> request, clock::get);
+        return new Core<>(options, request -> request, null, clock::get);
     }
 
     @Test
