@@ -13,6 +13,7 @@ import io.internetdata.model.Location;
 import io.internetdata.model.LookupResponse;
 import io.internetdata.model.ProxyDetail;
 import io.internetdata.model.PubproxyDetail;
+import io.internetdata.model.ReverseIp;
 import io.internetdata.model.Rwhois;
 import io.internetdata.model.SatelliteDetail;
 import io.internetdata.model.SmtpDetail;
@@ -65,6 +66,7 @@ public final class Result {
      * <p>Note this is deliberately the WIDEST shape regardless of your plan, so do not infer which
      * fields your plan includes from a bogon answer.
      */
+    @SuppressWarnings("deprecation") // hostedDomains is served beside reverseIp until the next major version
     static Result bogon(String ip) {
         LookupResponse r = new LookupResponse()
                 .ip(ip)
@@ -148,6 +150,7 @@ public final class Result {
                         .abuseEmail("")
                         .asn(0L))
                 .rwhois(new Rwhois().id("").name("").country("").source("").domain("").abuseEmail(""))
+                .reverseIp(new ReverseIp().total(0).domains(new ArrayList<>()))
                 .hostedDomains(new HostedDomains().total(0).domains(new ArrayList<>()));
         return new Result(r);
     }
@@ -394,6 +397,18 @@ public final class Result {
         return Optional.ofNullable(raw.getRwhois());
     }
 
+    /** How many registered domains resolve to the address, and the 10 most popular. On a paid plan. */
+    public Optional<ReverseIp> reverseIp() {
+        return Optional.ofNullable(raw.getReverseIp());
+    }
+
+    /**
+     * {@link #reverseIp()} under its name before 2026-12-02, the same object, served beside it until the
+     * next major version.
+     *
+     * @deprecated use {@link #reverseIp()}
+     */
+    @Deprecated
     public Optional<HostedDomains> hostedDomains() {
         return Optional.ofNullable(raw.getHostedDomains());
     }

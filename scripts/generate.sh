@@ -57,11 +57,12 @@ MODELS="${MODELS}:OauthMetadata:DeviceAuthorization:TokenResponse:ClientRegistra
 # What the lookups answer, every schema they reach named, since the allowlist follows no $ref.
 MODELS="${MODELS}:LookupResponse:ClassDetail:ProxyDetail:PubproxyDetail:CarrierDetail:SatelliteDetail"
 MODELS="${MODELS}:SshDetail:SmtpDetail:WebDetail:DnsResolverDetail:BitTorrentDetail"
-MODELS="${MODELS}:Location:Asn:Company:AbuseContact:Whois:Rwhois:HostedDomains:BotDetail:UserAgentVerdict"
-MODELS="${MODELS}:AsnLookupResponse:AsnPrefix:AsnHostedDomains"
+MODELS="${MODELS}:Location:Asn:Company:AbuseContact:Whois:Rwhois:ReverseIp:HostedDomains:BotDetail:UserAgentVerdict"
+MODELS="${MODELS}:AsnLookupResponse:AsnPrefix:ReverseAsn:AsnHostedDomains"
 MODELS="${MODELS}:DomainLookupResponse:DomainDns:DnsAddressRecord:DnsMxRecord:DnsNsRecord:DnsCnameRecord"
 MODELS="${MODELS}:DomainIpRanges:DomainIpRange:DisposableDetail"
-MODELS="${MODELS}:DomainHost:CohostedDomains:DomainWeb:DomainWebLinks:DomainRedirects:DomainBacklinks"
+MODELS="${MODELS}:DomainHost:DomainReverseIp:CohostedDomains:DomainReverseNs:DomainReverseMx:DomainCompany"
+MODELS="${MODELS}:DomainWeb:DomainWebLinks:DomainRedirects:DomainBacklinks"
 MODELS="${MODELS}:BatchLookupRequest:BatchLookupResponse:BatchLookupResponse_results_value:BatchLookupError"
 MODELS="${MODELS}:Entitlement:EntitlementApikey:EntitlementPlan:EntitlementUsage"
 # The refusal envelopes, which the generated API classes import.

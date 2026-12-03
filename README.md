@@ -60,13 +60,16 @@ System.out.println(result.location().getCity());          // null in the basics
 AsnResult asn = client.lookupAsn(9009);
 System.out.println(asn.name());                           // M247 Europe SRL
 System.out.println(asn.prefixes());                       // what it announces, on a paid plan
+System.out.println(asn.reverseAsn());                     // the domains it hosts, on a paid plan
 
 DomainResult domain = client.lookupDomain("example.com");
 System.out.println(domain.isRegistered());                // true
 System.out.println(domain.dns());                         // its records, on a paid plan
+System.out.println(domain.reverseIp());                   // the other domains on its address, on a paid plan
+System.out.println(domain.company());                     // the company behind it, on a paid plan
 ```
 
-Neither is cached, and both have `CompletableFuture` variants: `lookupAsnAsync` and `lookupDomainAsync`.
+Neither is cached, and both have `CompletableFuture` variants: `lookupAsnAsync` and `lookupDomainAsync`. A domain also answers `reverseNs()` and `reverseMx()`, the domains naming it their nameserver or mail server. `hostedDomains()` and `cohostedDomains()` are deprecated for `reverseIp()` and `reverseAsn()`: the same objects, served beside them until the next major version.
 
 ### Your own address
 
@@ -342,7 +345,7 @@ Each redirect URI must be https on a public host name, or http on a loopback add
 
 ### Absent is not false
 
-The basics leave out `isVpn()`, the four proxy flags, `isHosting()` and `isCdn()`, the bot, carrier, satellite and service flags, the detail behind every flag but Tor's and relay's, the company, the abuse contact, whois and `hostedDomains()`, and inside `location()` the city, region and coordinates. From 4.0.0 every member a plan may leave out is an `Optional` (`isBot()`, `isCarrier()`, `isSatellite()`, `isSsh()`, `isSmtp()`, `isWeb()`, `isDnsResolver()`, `isBittorrent()`, `company()` and `abuse()` included, which read a plain `false` or an empty object before), where empty means "not in your plan" rather than "checked, and no", and one inside `location()`, `asn()`, `company()` or `abuse()` (`asn().getType()` too) is null. Every answer to a key carries `capReached()`: `false` while it has every field, `true` once your organization's lookups with every field are used up (a free key's for the UTC day, a paid key's quota or overage cap) and the answer has the basics; a lookup raises for a `true`, as [below](#a-capped-answer-raises).
+The basics leave out `isVpn()`, the four proxy flags, `isHosting()` and `isCdn()`, the bot, carrier, satellite and service flags, the detail behind every flag but Tor's and relay's, the company, the abuse contact, whois and `reverseIp()`, and inside `location()` the city, region and coordinates. From 4.0.0 every member a plan may leave out is an `Optional` (`isBot()`, `isCarrier()`, `isSatellite()`, `isSsh()`, `isSmtp()`, `isWeb()`, `isDnsResolver()`, `isBittorrent()`, `company()` and `abuse()` included, which read a plain `false` or an empty object before), where empty means "not in your plan" rather than "checked, and no", and one inside `location()`, `asn()`, `company()` or `abuse()` (`asn().getType()` too) is null. Every answer to a key carries `capReached()`: `false` while it has every field, `true` once your organization's lookups with every field are used up (a free key's for the UTC day, a paid key's quota or overage cap) and the answer has the basics; a lookup raises for a `true`, as [below](#a-capped-answer-raises).
 
 ```java
 result.isVpn().orElse(false);         // when you only want the flag

@@ -3,6 +3,7 @@ package io.internetdata;
 import io.internetdata.model.AsnHostedDomains;
 import io.internetdata.model.AsnLookupResponse;
 import io.internetdata.model.AsnPrefix;
+import io.internetdata.model.ReverseAsn;
 
 import java.util.List;
 import java.util.Map;
@@ -137,6 +138,17 @@ public final class AsnResult {
     }
 
     /** How many registered domains it hosts, and the 10 most popular. On a paid plan. */
+    public Optional<ReverseAsn> reverseAsn() {
+        return Optional.ofNullable(raw.getReverseAsn());
+    }
+
+    /**
+     * {@link #reverseAsn()} under its name before 2026-12-02, the same object, served beside it until
+     * the next major version.
+     *
+     * @deprecated use {@link #reverseAsn()}
+     */
+    @Deprecated
     public Optional<AsnHostedDomains> hostedDomains() {
         return Optional.ofNullable(raw.getHostedDomains());
     }

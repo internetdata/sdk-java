@@ -181,10 +181,14 @@ class ConformanceTest {
                 }
             }
             for (String object : List.of("location", "asn", "company", "abuse", "whois", "rwhois",
-                    "hosted_domains")) {
+                    "reverse_ip", "hosted_domains")) {
                 Object value = member(r, object).orElseThrow();
-                String key = object.equals("hosted_domains") ? "hostedDomains" : object;
-                assertEquals(READER.treeToValue(bogon.get(key), value.getClass()), value,
+                JsonNode expected = switch (object) {
+                    case "reverse_ip" -> bogon.get("answer").get("reverse_ip");
+                    case "hosted_domains" -> bogon.get("hostedDomains");
+                    default -> bogon.get(object);
+                };
+                assertEquals(READER.treeToValue(expected, value.getClass()), value,
                         object + " must carry every key, empty");
             }
             assertEquals(Optional.of(bogon.get("hostname").asText()), member(r, "hostname"));
@@ -565,8 +569,54 @@ class ConformanceTest {
         }
     }
 
-    /** A paid domain answer's network on each address, co-hosted domains, home page, redirects and backlinks. */
+    /** A paid address answer's reverse IP, and its deprecated twin the same object. */
     @Test
+    @SuppressWarnings("deprecation")
+    void aPaidAddressAnswerReadsItsReverseIp() throws IOException {
+        StubHttpClient http = StubHttpClient.of(Map.of("1.1.1.1", StubHttpClient.Route.ok(whole("1.1.1.1"))));
+        try (InternetData client = clientOn(http).build()) {
+            Result r = client.lookup("1.1.1.1");
+            assertEquals(23427, r.reverseIp().orElseThrow().getTotal());
+            assertEquals(10, r.reverseIp().orElseThrow().getDomains().size());
+            assertEquals("lomalinda-ca.gov", r.reverseIp().orElseThrow().getDomains().get(0));
+            assertEquals(r.hostedDomains().orElseThrow().getTotal(), r.reverseIp().orElseThrow().getTotal());
+            assertEquals(r.hostedDomains().orElseThrow().getDomains(), r.reverseIp().orElseThrow().getDomains());
+        }
+    }
+
+    /** A paid AS answer's reverse ASN, and its deprecated twin the same object. */
+    @Test
+    @SuppressWarnings("deprecation")
+    void aPaidAsAnswerReadsItsReverseAsn() throws IOException {
+        StubHttpClient http = StubHttpClient.of(Map.of("asn/9009", StubHttpClient.Route.ok(whole("asn/9009"))));
+        try (InternetData client = clientOn(http).build()) {
+            AsnResult a = client.lookupAsn(9009);
+            assertEquals(51759, a.reverseAsn().orElseThrow().getTotal());
+            assertEquals(List.of("fotopedia.com", "kissfm.ro"), a.reverseAsn().orElseThrow().getDomains());
+            assertEquals(a.hostedDomains().orElseThrow().getTotal(), a.reverseAsn().orElseThrow().getTotal());
+            assertEquals(a.hostedDomains().orElseThrow().getDomains(), a.reverseAsn().orElseThrow().getDomains());
+        }
+    }
+
+    /** A bogon is answered locally with nobody to host anything: both members, 0 and no domains. */
+    @Test
+    @SuppressWarnings("deprecation")
+    void aBogonAnswersAnEmptyReverseIp() throws IOException {
+        try (InternetData client = clientOn(StubHttpClient.of(Map.of())).build()) {
+            Result r = client.lookup("10.0.0.1");
+            assertEquals(0, r.reverseIp().orElseThrow().getTotal());
+            assertEquals(List.of(), r.reverseIp().orElseThrow().getDomains());
+            assertEquals(0, r.hostedDomains().orElseThrow().getTotal());
+            assertEquals(List.of(), r.hostedDomains().orElseThrow().getDomains());
+        }
+    }
+
+    /**
+     * A paid domain answer's network on each address, reverse IP, NS and MX, company, home page,
+     * redirects and backlinks.
+     */
+    @Test
+    @SuppressWarnings("deprecation")
     void aPaidDomainAnswerReadsItsHostingWebAndReferrers() throws IOException {
         StubHttpClient http = StubHttpClient.of(Map.of("domain/example.com",
                 StubHttpClient.Route.ok(whole("domain/example.com"))));
@@ -576,6 +626,18 @@ class ConformanceTest {
                     d.hosting().orElseThrow().stream().map(h -> h.getIp()).toList());
             assertEquals(64496L, d.hosting().orElseThrow().get(1).getAsn().getAsn().longValue());
             assertEquals("2001:db8::/32", d.hosting().orElseThrow().get(1).getAsn().getPrefix());
+            assertEquals("192.0.2.10", d.reverseIp().orElseThrow().getIp());
+            assertEquals(3, d.reverseIp().orElseThrow().getTotal());
+            assertEquals(List.of("example.net", "example.org", "shop.example"),
+                    d.reverseIp().orElseThrow().getDomains());
+            assertEquals(0, d.reverseNs().orElseThrow().getTotal());
+            assertEquals(List.of(), d.reverseNs().orElseThrow().getDomains());
+            assertEquals(1, d.reverseMx().orElseThrow().getTotal());
+            assertEquals(List.of("example.net"), d.reverseMx().orElseThrow().getDomains());
+            assertEquals("Example Corp", d.company().orElseThrow().getName());
+            assertEquals("example.com", d.company().orElseThrow().getDomain());
+            assertEquals("business", d.company().orElseThrow().getType());
+            assertEquals("US", d.company().orElseThrow().getCountry());
             assertEquals("192.0.2.10", d.cohostedDomains().orElseThrow().getIp());
             assertEquals(3, d.cohostedDomains().orElseThrow().getTotal());
             assertEquals(List.of("example.net", "example.org", "shop.example"),
@@ -619,6 +681,7 @@ class ConformanceTest {
                 List.of("1.1.1.1", "/whois", "id", "name", "org", "country", "status", "source", "domain",
                         "abuse_email", "asn"),
                 List.of("1.1.1.1", "/rwhois", "id", "name", "country", "source", "domain", "abuse_email"),
+                List.of("1.1.1.1", "/reverse_ip", "total"),
                 List.of("1.1.1.1", "/hosted_domains", "total"),
                 List.of("1.1.1.1", "/web/0", "port", "tls_ok", "session_ok", "status_code", "server", "location",
                         "title", "cert_subject_cn", "cert_subject_o", "cert_issuer_dn", "cert_browser_trusted",
@@ -630,6 +693,7 @@ class ConformanceTest {
                 List.of("asn/9009", "", "asn", "name", "country", "registry", "allocated", "domain"),
                 List.of("asn/9009", "/prefixes/0", "prefix", "peer_count", "rpki_status", "first_seen", "country",
                         "size", "other_origins"),
+                List.of("asn/9009", "/reverse_asn", "total"),
                 List.of("asn/9009", "/hosted_domains", "total"),
                 List.of("domain/example.com", "", "domain", "is_registered", "has_a", "has_aaaa", "has_mx", "has_ns",
                         "has_cname"),
@@ -642,7 +706,11 @@ class ConformanceTest {
                 List.of("domain/example.com", "/hosting/0", "ip", "asn"),
                 List.of("domain/example.com", "/hosting/0/asn", "asn", "name", "domain", "prefix", "country",
                         "rpki_status"),
+                List.of("domain/example.com", "/reverse_ip", "ip", "total", "domains"),
                 List.of("domain/example.com", "/cohosted_domains", "ip", "total", "domains"),
+                List.of("domain/example.com", "/reverse_ns", "total", "domains"),
+                List.of("domain/example.com", "/reverse_mx", "total", "domains"),
+                List.of("domain/example.com", "/company", "name", "domain", "type", "country"),
                 List.of("domain/example.com", "/web", "url", "title", "description", "last_seen", "links"),
                 List.of("domain/example.com", "/web/links", "total", "hosts"),
                 List.of("domain/example.com", "/redirects", "total", "domains"),
@@ -802,7 +870,16 @@ class ConformanceTest {
                 List.of("domain/example.com", "", "has_a", "true"),
                 List.of("domain/example.com", "/dns/mx/0", "priority", "10"),
                 List.of("domain/example.com", "/hosting/0/asn", "asn", "64496"),
+                List.of("1.1.1.1", "/reverse_ip", "total", "23427"),
+                List.of("1.1.1.1", "/reverse_ip", "domains", "a.example"),
+                List.of("asn/9009", "/reverse_asn", "total", "51759"),
+                List.of("asn/9009", "/reverse_asn", "domains", "a.example"),
+                List.of("domain/example.com", "/reverse_ip", "total", "3"),
+                List.of("domain/example.com", "/reverse_ip", "ip", 1),
                 List.of("domain/example.com", "/cohosted_domains", "total", "3"),
+                List.of("domain/example.com", "/reverse_ns", "total", "0"),
+                List.of("domain/example.com", "/reverse_mx", "domains", "example.net"),
+                List.of("domain/example.com", "/company", "name", 5),
                 List.of("domain/example.com", "/web", "title", 1),
                 List.of("domain/example.com", "/web/links", "total", 1.5),
                 List.of("domain/example.com", "/redirects", "total", "2"),
@@ -859,7 +936,12 @@ class ConformanceTest {
                 List.of("asn/9009", "", "whois", Collections.singletonMap("country", null)),
                 List.of("domain/example.com", "/dns", "a", Arrays.asList((Object) null)),
                 List.of("domain/example.com", "", "hosting", Arrays.asList((Object) null)),
+                List.of("1.1.1.1", "/reverse_ip", "domains", Arrays.asList((Object) null)),
+                List.of("asn/9009", "/reverse_asn", "domains", Arrays.asList((Object) null)),
+                List.of("domain/example.com", "/reverse_ip", "domains", Arrays.asList((Object) null)),
                 List.of("domain/example.com", "/cohosted_domains", "domains", Arrays.asList((Object) null)),
+                List.of("domain/example.com", "/reverse_ns", "domains", Arrays.asList((Object) null)),
+                List.of("domain/example.com", "/reverse_mx", "domains", Arrays.asList((Object) null)),
                 List.of("domain/example.com", "/web/links", "hosts", Arrays.asList((Object) null)),
                 List.of("domain/example.com", "/redirects", "domains", Arrays.asList((Object) null)),
                 List.of("domain/example.com", "/backlinks", "domains", Arrays.asList((Object) null)),
@@ -1728,6 +1810,7 @@ class ConformanceTest {
         return member((DomainResult) answer, wire);
     }
 
+    @SuppressWarnings("deprecation") // the deprecated twins are served beside their replacements
     private static Optional<?> member(Result r, String wire) {
         return switch (wire) {
             case "ip" -> Optional.of(r.ip());
@@ -1774,6 +1857,7 @@ class ConformanceTest {
             case "abuse" -> r.abuse();
             case "whois" -> r.whois();
             case "rwhois" -> r.rwhois();
+            case "reverse_ip" -> r.reverseIp();
             case "hosted_domains" -> r.hostedDomains();
             case "user_agent" -> r.userAgent();
             case "cap_reached" -> r.capReached();
@@ -1781,6 +1865,7 @@ class ConformanceTest {
         };
     }
 
+    @SuppressWarnings("deprecation") // the deprecated twins are served beside their replacements
     private static Optional<?> member(AsnResult r, String wire) {
         return switch (wire) {
             case "asn" -> Optional.ofNullable(r.raw().getAsn()).map(asn -> r.asn());
@@ -1806,12 +1891,14 @@ class ConformanceTest {
             case "peers" -> r.peers();
             case "num_downstreams" -> r.numDownstreams();
             case "downstreams" -> r.downstreams();
+            case "reverse_asn" -> r.reverseAsn();
             case "hosted_domains" -> r.hostedDomains();
             case "cap_reached" -> r.capReached();
             default -> throw new IllegalArgumentException("the corpus names a member this SDK lacks: " + wire);
         };
     }
 
+    @SuppressWarnings("deprecation") // the deprecated twins are served beside their replacements
     private static Optional<?> member(DomainResult r, String wire) {
         return switch (wire) {
             case "domain" -> Optional.ofNullable(r.domain());
@@ -1824,7 +1911,11 @@ class ConformanceTest {
             case "has_cname" -> Optional.ofNullable(r.raw().getHasCname()).map(b -> r.hasCname());
             case "dns" -> r.dns();
             case "hosting" -> r.hosting();
+            case "reverse_ip" -> r.reverseIp();
             case "cohosted_domains" -> r.cohostedDomains();
+            case "reverse_ns" -> r.reverseNs();
+            case "reverse_mx" -> r.reverseMx();
+            case "company" -> r.company();
             case "ip_ranges" -> r.ipRanges();
             case "disposable" -> r.disposable();
             case "web" -> r.web();

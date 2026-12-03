@@ -45,12 +45,16 @@ import io.internetdata.model.DnsMxRecord;
 import io.internetdata.model.DnsNsRecord;
 import io.internetdata.model.DnsResolverDetail;
 import io.internetdata.model.DomainBacklinks;
+import io.internetdata.model.DomainCompany;
 import io.internetdata.model.DomainDns;
 import io.internetdata.model.DomainHost;
 import io.internetdata.model.DomainIpRange;
 import io.internetdata.model.DomainIpRanges;
 import io.internetdata.model.DomainLookupResponse;
 import io.internetdata.model.DomainRedirects;
+import io.internetdata.model.DomainReverseIp;
+import io.internetdata.model.DomainReverseMx;
+import io.internetdata.model.DomainReverseNs;
 import io.internetdata.model.DomainWeb;
 import io.internetdata.model.DomainWebLinks;
 import io.internetdata.model.Download;
@@ -64,6 +68,8 @@ import io.internetdata.model.Location;
 import io.internetdata.model.LookupResponse;
 import io.internetdata.model.ProxyDetail;
 import io.internetdata.model.PubproxyDetail;
+import io.internetdata.model.ReverseAsn;
+import io.internetdata.model.ReverseIp;
 import io.internetdata.model.Rwhois;
 import io.internetdata.model.SmtpDetail;
 import io.internetdata.model.SshDetail;
@@ -122,7 +128,9 @@ final class RequiredMembers extends BeanDeserializerModifier {
             Map.entry(Whois.class, List.of("id", "name", "org", "country", "status", "source", "domain",
                     "abuse_email", "asn")),
             Map.entry(Rwhois.class, List.of("id", "name", "country", "source", "domain", "abuse_email")),
+            Map.entry(ReverseIp.class, List.of("total")),
             Map.entry(HostedDomains.class, List.of("total")),
+            Map.entry(ReverseAsn.class, List.of("total")),
             Map.entry(AsnHostedDomains.class, List.of("total")),
             Map.entry(AsnLookupResponse.class, List.of("asn", "name", "country", "registry", "allocated", "domain")),
             Map.entry(AsnPrefix.class, List.of("prefix", "peer_count", "rpki_status", "first_seen", "country", "size",
@@ -137,7 +145,11 @@ final class RequiredMembers extends BeanDeserializerModifier {
             Map.entry(DomainIpRanges.class, List.of("domain", "redirects_to", "total", "ipv4", "ranges")),
             Map.entry(DomainIpRange.class, List.of("range", "name", "country")),
             Map.entry(DomainHost.class, List.of("ip", "asn")),
+            Map.entry(DomainReverseIp.class, List.of("ip", "total", "domains")),
             Map.entry(CohostedDomains.class, List.of("ip", "total", "domains")),
+            Map.entry(DomainReverseNs.class, List.of("total", "domains")),
+            Map.entry(DomainReverseMx.class, List.of("total", "domains")),
+            Map.entry(DomainCompany.class, List.of("name", "domain", "type", "country")),
             Map.entry(DomainWeb.class, List.of("url", "title", "description", "last_seen", "links")),
             Map.entry(DomainWebLinks.class, List.of("total", "hosts")),
             Map.entry(DomainRedirects.class, List.of("total", "domains")),

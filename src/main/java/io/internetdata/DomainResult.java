@@ -3,11 +3,15 @@ package io.internetdata;
 import io.internetdata.model.CohostedDomains;
 import io.internetdata.model.DisposableDetail;
 import io.internetdata.model.DomainBacklinks;
+import io.internetdata.model.DomainCompany;
 import io.internetdata.model.DomainDns;
 import io.internetdata.model.DomainHost;
 import io.internetdata.model.DomainIpRanges;
 import io.internetdata.model.DomainLookupResponse;
 import io.internetdata.model.DomainRedirects;
+import io.internetdata.model.DomainReverseIp;
+import io.internetdata.model.DomainReverseMx;
+import io.internetdata.model.DomainReverseNs;
 import io.internetdata.model.DomainWeb;
 
 import java.util.List;
@@ -81,8 +85,37 @@ public final class DomainResult {
     }
 
     /** The other registered domains on its first IPv4 address, how many and the 10 most popular. On a paid plan. */
+    public Optional<DomainReverseIp> reverseIp() {
+        return Optional.ofNullable(raw.getReverseIp());
+    }
+
+    /**
+     * {@link #reverseIp()} under its name before 2026-12-02, the same object, served beside it until the
+     * next major version.
+     *
+     * @deprecated use {@link #reverseIp()}
+     */
+    @Deprecated
     public Optional<CohostedDomains> cohostedDomains() {
         return Optional.ofNullable(raw.getCohostedDomains());
+    }
+
+    /** The other registered domains naming it their nameserver, how many and the 10 most popular. On a paid plan. */
+    public Optional<DomainReverseNs> reverseNs() {
+        return Optional.ofNullable(raw.getReverseNs());
+    }
+
+    /** The other registered domains naming it their mail server, how many and the 10 most popular. On a paid plan. */
+    public Optional<DomainReverseMx> reverseMx() {
+        return Optional.ofNullable(raw.getReverseMx());
+    }
+
+    /**
+     * The company IP Company names by the domain, else by its registrable domain, each field an empty
+     * string where it names none. On a paid plan.
+     */
+    public Optional<DomainCompany> company() {
+        return Optional.ofNullable(raw.getCompany());
     }
 
     /** The IP ranges of the organization behind the domain. On a paid plan. */
