@@ -8,6 +8,7 @@ What each release changed for you, newest first. Each line is a commit's summary
 
 - Send a visitor's user agent with a lookup or a batch ([`e9df8d6`](https://github.com/internetdata/sdk-java/commit/e9df8d6c73450c41a729562bc790884561398dc9))
 - Middleware: let a verified crawler through with allowBots ([`55cd8c2`](https://github.com/internetdata/sdk-java/commit/55cd8c2ecdd676c9c68fdf65ccab7c9e3b7784b0))
+- Add reverse_ip, reverse_asn, reverse_ns, reverse_mx and a domain's company; deprecate hosted_domains and cohosted_domains ([`f16dcf3`](https://github.com/internetdata/sdk-java/commit/f16dcf37aba433e3cae2ec256ec7ff550dae1dad))
 
 ## 4.0.0 - 2026-12-01
 
