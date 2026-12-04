@@ -52,7 +52,7 @@ public class InternetDataException extends RuntimeException {
      * How long the API asked us to wait, from its {@code Retry-After} header.
      *
      * <p>Present only on a transient rate limit. Its absence on a 429 is what marks a spent
-     * allowance, which no amount of retrying will clear.
+     * quota, which no amount of retrying will clear.
      */
     public Optional<Duration> retryAfter() {
         return Optional.ofNullable(retryAfter);

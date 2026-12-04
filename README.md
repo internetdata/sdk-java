@@ -25,13 +25,13 @@ Requires Java 17 or newer. HTTP is the JDK's own `java.net.http.HttpClient`, so 
 
 ## Usage
 
-**No API key needed to try.** A lookup without a key answers the basics: the Tor, relay and anycast flags, `location` to the country, `asn` and `hostname`. The company and its abuse contact are not in the basics; a free key's full answers and a paid plan carry them. A free key answers more, every field on your organization's first lookups each UTC day and then the basics, which from 4.0.0 a lookup raises as `QUOTA_EXCEEDED` carrying the answer ([a capped answer raises](#a-capped-answer-raises)).
+**Start with a free API key**, no card needed: create one in the [console](https://app.internetdata.io) and pass it in. A free key answers the basics on its organization's quota: the Tor, relay and anycast flags, the hostname, `location` to the country and `asn` without its `type`, an AS's registry row, and a domain's registration and record-type flags. Past the quota, each lookup raises `QUOTA_EXCEEDED` until the quota resets. The Data plan answers every field, the company and its abuse contact, the VPN and proxy flags, the city, WHOIS, the services and a domain's records among them, at the volume you need ([pricing](https://internetdata.io/pricing)).
 
 ```java
 import io.internetdata.InternetData;
 import io.internetdata.Result;
 
-InternetData client = InternetData.create();
+InternetData client = InternetData.create(System.getenv("INTERNETDATA_API_KEY"));
 
 Result result = client.lookup("146.70.116.130");
 System.out.println(result.isTor());                       // false
@@ -41,17 +41,15 @@ System.out.println(result.asn().getName());               // who runs the announ
 
 Build the client once and keep it. It owns a connection pool, a cache and a thread pool, and it is thread safe.
 
-### With an API key
+### Every field
 
-A paid plan answers every field: `is_vpn`, the four proxy flags, `is_hosting`, `is_cdn`, the bot, carrier, satellite and service flags, the detail behind each flag (`bot` names whose bot uses the address), the city and coordinates, the company and its abuse contact, whois and more. Its quotas differ only in how many lookups they include, and a free key answers every field on your organization's first lookups each UTC day, after which a lookup raises `QUOTA_EXCEEDED` from 4.0.0. Create a key in the [console](https://app.internetdata.io), then pass it in:
+The Data plan answers every field: `is_vpn`, the four proxy flags, `is_hosting`, `is_cdn`, the bot, carrier, satellite and service flags, the detail behind each flag (`bot` names whose bot uses the address), the city and coordinates, the company and its abuse contact, whois and more.
 
 ```java
-InternetData client = InternetData.create(System.getenv("INTERNETDATA_API_KEY"));
-
 Result result = client.lookup("146.70.116.130");
-System.out.println(result.isVpn());                       // Optional[true], on a paid plan
-System.out.println(result.vpn().get().getProvider());     // the VPN service, on a paid plan
-System.out.println(result.location().getCity());          // null in the basics
+System.out.println(result.isVpn());                       // Optional[true], on the Data plan
+System.out.println(result.vpn().get().getProvider());     // the VPN service, on the Data plan
+System.out.println(result.location().getCity());          // null on any other plan
 ```
 
 ### AS numbers and domains
@@ -59,11 +57,11 @@ System.out.println(result.location().getCity());          // null in the basics
 ```java
 AsnResult asn = client.lookupAsn(9009);
 System.out.println(asn.name());                           // M247 Europe SRL
-System.out.println(asn.prefixes());                       // what it announces, on a paid plan
+System.out.println(asn.prefixes());                       // what it announces, on the Data plan
 
 DomainResult domain = client.lookupDomain("example.com");
 System.out.println(domain.isRegistered());                // true
-System.out.println(domain.dns());                         // its records, on a paid plan
+System.out.println(domain.dns());                         // its records, on the Data plan
 ```
 
 Neither is cached, and both have `CompletableFuture` variants: `lookupAsnAsync` and `lookupDomainAsync`.
@@ -75,7 +73,7 @@ Result result = client.myIp();
 System.out.println(result.ip());   // the address we saw this call come from
 ```
 
-Same answer `lookup` would give for that address, and the same cost against your allowance. It is deliberately not cached: which address you are is the whole question, and a machine that moves between networks would otherwise be told where it used to be.
+Same answer `lookup` would give for that address, and the same cost against your organization's quota. It is deliberately not cached: which address you are is the whole question, and a machine that moves between networks would otherwise be told where it used to be.
 
 ### Your plan and usage
 
@@ -83,10 +81,10 @@ Same answer `lookup` would give for that address, and the same cost against your
 Entitlement acct = client.myEntitlement();
 System.out.println(acct.getPlan().getKey());         // the plan your key is on
 System.out.println(acct.getUsage().getRequests());  // 580
-System.out.println(acct.getUsage().getWindowEnd()); // when the allowance resets
+System.out.println(acct.getUsage().getWindowEnd()); // when the quota resets
 ```
 
-Usage counts against the anniversary of your subscription on a paid plan, not the calendar month and not the billing period, and against the UTC day on the free plan; it is the same number a lookup is gated on. `getHardLimit()` is `null` on an uncapped plan, which is not the same as zero.
+Usage counts against your organization's quota, from `getWindowStart()` to `getWindowEnd()`: the same number a lookup is gated on. `getHardLimit()` is where answers stop (on the free plan, the quota); `null` means never, the normal state of a paid plan with no overage cap, which is not the same as zero.
 
 `myIpAsync()` and `myEntitlementAsync()` return a `CompletableFuture` of the same thing.
 
@@ -127,7 +125,7 @@ client.lookupBatchAsync(manyIps).thenAccept(results -> System.out.println(result
 Address lookups are cached by default, so repeat lookups of the same address are free:
 
 ```java
-InternetData client = InternetData.create();
+InternetData client = InternetData.create(System.getenv("INTERNETDATA_API_KEY"));
 
 Result result = client.lookup("146.70.116.130");    // API request
 Result result2 = client.lookup("146.70.116.130");   // no API request, the answer was cached
@@ -144,7 +142,7 @@ InternetData client = InternetData.builder()
 InternetData clientNoCache = InternetData.builder().cacheEnabled(false).build();
 ```
 
-An answer with `capReached()` true is cached for a minute at most, so the next day's full answers or a raised cap reach you within a minute; each lookup that finds it throws again.
+An answer with `capReached()` true (none has one today) is cached for a minute at most; each lookup that finds it throws again.
 
 ### Private and reserved addresses
 
@@ -187,7 +185,7 @@ try {
 
 `kind()` is one of `BAD_REQUEST`, `UNAUTHORIZED`, `FORBIDDEN`, `RATE_LIMITED`, `QUOTA_EXCEEDED`, `SERVER_ERROR` or `NETWORK`. `getMessage()` is the API's own word where it sent one, so a database refusal reads `NOT_LICENSED` or `LICENSE_EXPIRED` rather than "403".
 
-Note that `RATE_LIMITED` and `QUOTA_EXCEEDED` both arrive as HTTP 429 and are not the same thing. A rate limit carries `Retry-After`, so retrying later works, and the library retries it for you, as it does 5xx and transport failures; one without it is `QUOTA_EXCEEDED`, and the library never retries it, nor any other client error. A lookup without a key, once its address has used its allowance for the UTC day, is one, and a free key answers past it; a key past its organization's allowance gets the basics with `capReached()` true, which raises `QUOTA_EXCEEDED` from 4.0.0 ([a capped answer raises](#a-capped-answer-raises)).
+Note that `RATE_LIMITED` and `QUOTA_EXCEEDED` both arrive as HTTP 429 and are not the same thing. A rate limit carries `Retry-After`, so retrying later works, and the library retries it for you, as it does 5xx and transport failures; `QUOTA_EXCEEDED` is a `429` without it: the organization's quota is spent (or a paid key's overage cap is reached) and it lasts until the quota resets, so the library never retries it, nor any other client error ([a capped answer raises](#a-capped-answer-raises)).
 
 ### Timeouts
 
@@ -342,7 +340,7 @@ Each redirect URI must be https on a public host name, or http on a loopback add
 
 ### Absent is not false
 
-The basics leave out `isVpn()`, the four proxy flags, `isHosting()` and `isCdn()`, the bot, carrier, satellite and service flags, the detail behind every flag but Tor's and relay's, the company, the abuse contact, whois and `hostedDomains()`, and inside `location()` the city, region and coordinates. From 4.0.0 every member a plan may leave out is an `Optional` (`isBot()`, `isCarrier()`, `isSatellite()`, `isSsh()`, `isSmtp()`, `isWeb()`, `isDnsResolver()`, `isBittorrent()`, `company()` and `abuse()` included, which read a plain `false` or an empty object before), where empty means "not in your plan" rather than "checked, and no", and one inside `location()`, `asn()`, `company()` or `abuse()` (`asn().getType()` too) is null. Every answer to a key carries `capReached()`: `false` while it has every field, `true` once your organization's lookups with every field are used up (a free key's for the UTC day, a paid key's quota or overage cap) and the answer has the basics; a lookup raises for a `true`, as [below](#a-capped-answer-raises).
+The basics leave out `isVpn()`, the four proxy flags, `isHosting()` and `isCdn()`, the bot, carrier, satellite and service flags, the detail behind every flag but Tor's and relay's, the company, the abuse contact, whois and `hostedDomains()`, and inside `location()` the city, region and coordinates. From 4.0.0 every member a plan may leave out is an `Optional` (`isBot()`, `isCarrier()`, `isSatellite()`, `isSsh()`, `isSmtp()`, `isWeb()`, `isDnsResolver()`, `isBittorrent()`, `company()` and `abuse()` included, which read a plain `false` or an empty object before), where empty means "not in your plan" rather than "checked, and no", and one inside `location()`, `asn()`, `company()` or `abuse()` (`asn().getType()` too) is null. `capReached()` is `false` on every answer: a key past its organization's quota, or a paid key's overage cap, is refused with a `429` rather than answered, and the member stays for the clients that read it ([below](#a-capped-answer-raises)).
 
 ```java
 result.isVpn().orElse(false);         // when you only want the flag
@@ -352,7 +350,7 @@ result.company().map(Company::getName); // empty where the answer has no company
 
 ### A capped answer raises
 
-From 4.0.0, a lookup whose answer carries `cap_reached: true` throws `QUOTA_EXCEEDED` instead of handing the basics back as if they were the whole answer: your organization's lookups with every field are used up (a free key's for the UTC day, a paid key's quota or overage cap). The error is a `CappedAnswerException`, never retried, with status 200, and carries the answer as `result()`. Catching it is the one way to carry on; no option turns it off:
+The API answers a spent quota with a `429`, raised as an `InternetDataException` of kind `QUOTA_EXCEEDED`, never retried. An answer whose `cap_reached` member is true (none is today) throws a `CappedAnswerException`, kind `QUOTA_EXCEEDED`, never retried, with status 200 and the answer as `result()`, so an integration never runs on without the fields it was built on. Catching it is the one way to carry on; no option turns it off:
 
 ```java
 try {
@@ -365,7 +363,7 @@ try {
 }
 ```
 
-An address lookup and `myIp()` throw a `CappedAnswerException.ForAddress`, `lookupAsn` a `ForAsn` and `lookupDomain` a `ForDomain`, each with its own answer type as `result()`; catch `CappedAnswerException` for all three. In a batch the capped entry's value is the error (`entry.error()`, or `orElseThrow()`), and the batch still returns. A bogon and an answer without a key never raise. The capped answer is cached for a minute at most, and each lookup that finds it throws again.
+An address lookup and `myIp()` throw a `CappedAnswerException.ForAddress`, `lookupAsn` a `ForAsn` and `lookupDomain` a `ForDomain`, each with its own answer type as `result()`; catch `CappedAnswerException` for all three. In a batch a refused entry's value is the error (`entry.error()`, or `orElseThrow()`), and the batch still returns. A bogon never raises. A capped answer is cached for a minute at most, and each lookup that finds it throws again.
 
 ### A value the API adds
 

@@ -12,9 +12,8 @@ import java.util.function.Predicate;
 /**
  * How a middleware behaves.
  *
- * <p>Everything is optional, though a server almost certainly wants an {@code apiKey}: without one a
- * lookup answers the basics, and every lookup shares the allowance and the rate limit of the
- * server's one address.
+ * <p>Every setting has a default, but a server wants an {@code apiKey}: create a free one in the
+ * console at https://app.internetdata.io. Every lookup counts against its organization's quota.
  */
 public final class Options<R> {
     /** What to do when a condition names a member the plan does not serve. */
@@ -129,11 +128,11 @@ public final class Options<R> {
      * could only be {@code not_bot}. One address is looked up with at most {@link
      * Core#MAX_AGENTS_PER_ADDRESS} crawler agents an hour: past those its lookup sends none, and a
      * request passes as a crawler only where the answer's {@code bot.verified} is true. The verdict
-     * needs every field, on a paid plan or a free key's full answers: once an agent was sent and a
-     * served answer carries no verdict, that is reported once under {@link #onMissingField}. Off,
-     * no agent is sent, so the client's cache keeps one entry per address rather than one per
-     * agent. A condition naming {@code user_agent} (refusing a {@code spoofed} crawler) can match
-     * only with this on, and is no plan gap for a request that sent no agent.
+     * needs a paid plan: once an agent was sent and a served answer carries no verdict, that is
+     * reported once under {@link #onMissingField}. Off, no agent is sent, so the client's cache
+     * keeps one entry per address rather than one per agent. A condition naming {@code user_agent}
+     * (refusing a {@code spoofed} crawler) can match only with this on, and is no plan gap for a
+     * request that sent no agent.
      */
     public Options<R> allowBots(boolean allowBots) {
         this.allowBots = allowBots;

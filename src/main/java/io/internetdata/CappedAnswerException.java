@@ -1,15 +1,14 @@
 package io.internetdata;
 
 /**
- * An answer with {@code cap_reached} true: the organization's lookups with every field are used up
- * (a free key's for the UTC day, a paid key's quota or overage cap), so the API answered with the
- * basics. It is {@link ErrorKind#QUOTA_EXCEEDED}, never retried, with status 200, and carries the
- * answer as {@code result()}, typed as the call's own answer, so a {@code catch} still has the
- * basics. No client option turns it off.
+ * An answer whose {@code cap_reached} member is true. The API refuses a spent quota with a 429
+ * instead, so none is today. It is {@link ErrorKind#QUOTA_EXCEEDED}, never retried, with status
+ * 200, and carries the answer as {@code result()}, typed as the call's own answer. No client
+ * option turns it off.
  *
- * <p>An address lookup, {@code myIp} with a key and a batch entry carry a {@link ForAddress}, an AS
- * lookup a {@link ForAsn} and a domain lookup a {@link ForDomain}, each fresh or from the cache. A
- * bogon and an answer without a key never raise: neither carries the flag.
+ * <p>An address lookup, {@code myIp} and a batch entry carry a {@link ForAddress}, an AS lookup a
+ * {@link ForAsn} and a domain lookup a {@link ForDomain}, each fresh or from the cache. A bogon
+ * never carries the flag, so it never raises.
  */
 public abstract class CappedAnswerException extends InternetDataException {
     private static final long serialVersionUID = 1L;

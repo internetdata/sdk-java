@@ -154,11 +154,10 @@ public final class AsnResult {
     }
 
     /**
-     * On every answer to a key, and on no other: {@code false} while the answer has every field,
-     * {@code true} once its organization's allowance is used (a free key's full answers for the UTC
-     * day, a paid key's quota or overage cap) and the answer has the basics. A lookup raises
-     * {@link CappedAnswerException} for a {@code true}, so this reads {@code true} only on
-     * {@code result()} of that error.
+     * On every answer, {@code false}: a key past its organization's quota, or a paid key's overage
+     * cap, is refused with a 429 rather than answered, and the member stays for the clients that
+     * read it. A lookup raises {@link CappedAnswerException} for a {@code true}, so this would
+     * read {@code true} only on {@code result()} of that error.
      */
     public Optional<Boolean> capReached() {
         return Optional.ofNullable(raw.getCapReached());

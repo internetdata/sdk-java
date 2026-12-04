@@ -33,7 +33,7 @@ public final class Core<R> {
     public static final int MAX_AGENTS_PER_ADDRESS = 4;
 
     private static final System.Logger LOG = System.getLogger("io.internetdata");
-    // The most often a capped answer is logged: a site that fails open under a spent allowance sees
+    // The most often a capped answer is logged: a site that fails open under a spent quota sees
     // every request fail the same way, and one line a request would be an outage of its own.
     private static final long CAPPED_LOG_EVERY = Duration.ofMinutes(1).toNanos();
 
@@ -180,8 +180,7 @@ public final class Core<R> {
         }
         if (agent != null && !result.isBogon() && result.userAgent().isEmpty()) {
             report("allowBots sent the request's User-Agent, and the answer carries no user_agent "
-                    + "verdict, so no crawler can be let through: it needs every field, on a paid plan "
-                    + "or a free key's full answers.");
+                    + "verdict, so no crawler can be let through: it needs a paid plan.");
         }
         // A crawler the answer verifies is never refused, whatever the condition says. Past the
         // address's bound no agent was sent, so only the address's own operator can vouch for it.
@@ -220,7 +219,7 @@ public final class Core<R> {
         warn(message);
     }
 
-    // Loud, since a spent allowance leaves every request without its lookup and nothing else says so,
+    // Loud, since a spent quota leaves every request without its lookup and nothing else says so,
     // and rare, once a minute however many requests fail open.
     private void logCapped(InternetDataException error) {
         long now = nanos.getAsLong();
@@ -233,8 +232,8 @@ public final class Core<R> {
         }
         LOG.log(System.Logger.Level.ERROR, "internetdata: quota_exceeded: " + error.getMessage() + ". "
                 + (options.failClosed
-                        ? "Requests are refused (failClosed) until an upgrade, a raised cap or the next allowance window."
-                        : "Requests are let through with no lookup attached until an upgrade, a raised cap or the next allowance window.")
+                        ? "Requests are refused (failClosed) until an upgrade, a raised overage cap or the quota resets."
+                        : "Requests are let through with no lookup attached until an upgrade, a raised overage cap or the quota resets.")
                 + " Logged at most once a minute.");
     }
 

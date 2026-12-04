@@ -133,7 +133,7 @@ final class Wire {
 
     /**
      * A per-entry failure inside a successful batch: the status the single lookup would have
-     * answered, and its message, with no headers at all - so a 429 here is a spent allowance, which
+     * answered, and its message, with no headers at all - so a 429 here is a spent quota, which
      * is the only kind the API puts in an entry.
      */
     static InternetDataException fromEntry(int status, String message) {
@@ -144,7 +144,7 @@ final class Wire {
      * What an HTTP status means, for the generated calls and for the raw database transfer alike.
      *
      * @param retryAfter the response's {@code Retry-After}, which is the only thing separating a
-     *     rate limit from a spent allowance.
+     *     rate limit from a spent quota.
      */
     static ErrorKind kindOf(int status, Duration retryAfter) {
         switch (status) {
@@ -191,7 +191,7 @@ final class Wire {
     }
 
     // A count of seconds past what a long holds, or a value in no form at all, is no Retry-After:
-    // on a 429 that reads as a spent allowance.
+    // on a 429 that reads as a spent quota.
     private static Duration retryAfterOf(ApiException e) {
         if (e.getResponseHeaders() == null) {
             return null;

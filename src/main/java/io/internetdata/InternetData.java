@@ -55,8 +55,8 @@ import javax.net.ssl.SSLParameters;
  * API keys and therefore entitled to different fields.
  *
  * <p>The database endpoints hang off {@link #database()}, and the OAuth sign-in off {@link #oauth()}.
- * The key is optional: a lookup without one is answered with the basics, and a client built without
- * one sends no {@code Authorization} header at all.
+ * Pass the API key you were issued: create a free one in the console at
+ * https://app.internetdata.io.
  */
 public final class InternetData implements AutoCloseable {
     public static final String DEFAULT_BASE_URL = "https://api.internetdata.io";
@@ -65,7 +65,7 @@ public final class InternetData implements AutoCloseable {
     // size.
     private static final int BATCH_MAX = 1000;
 
-    // The longest a cached answer with cap_reached true is kept.
+    // The longest a cached answer whose cap_reached is true is kept.
     static final Duration REDUCED_LIFE = Duration.ofSeconds(60);
 
     // The OAuth server's host is the API's apex: `api.` dropped and `api-<env>.` becoming `<env>.`.
@@ -126,7 +126,7 @@ public final class InternetData implements AutoCloseable {
         return builder().apiKey(apiKey).build();
     }
 
-    /** A client without a key, with every default. */
+    /** A client with every default setting. Pass your API key to {@link #create(String)}. */
     public static InternetData create() {
         return builder().build();
     }
@@ -155,9 +155,9 @@ public final class InternetData implements AutoCloseable {
      * cached for this instance.
      *
      * @throws CappedAnswerException.ForAddress {@link ErrorKind#QUOTA_EXCEEDED}, never retried, for
-     *     an answer with {@code cap_reached} true, fresh or from the cache: the organization's
-     *     lookups with every field are used up, and {@code result()} holds the answer, with the
-     *     basics.
+     *     an answer whose {@code cap_reached} is true (none is today), fresh or from the cache:
+     *     {@code result()} holds the answer. A spent quota is a 429 without {@code Retry-After},
+     *     an {@link InternetDataException} of the same kind.
      * @throws InternetDataException {@link ErrorKind#BAD_REQUEST}, before anything is sent, for a
      *     string that is not an IP address: look up an AS with {@link #lookupAsn(long)}, and a domain
      *     with {@link #lookupDomain(String)}.
@@ -278,14 +278,14 @@ public final class InternetData implements AutoCloseable {
      * Look up the address this client is calling from.
      *
      * <p>The same answer {@code lookup} would give for that address, at the same cost against your
-     * allowance. The address is the one our edge observed, so a call made through a proxy or a VPN
+     * organization's quota. The address is the one our edge observed, so a call made through a proxy or a VPN
      * reports the exit it left through - usually the point of asking.
      *
      * <p>Deliberately NOT cached. The cache is keyed by address, and which address this is IS the
      * question: a machine that moves between networks would otherwise be told where it used to be.
      *
-     * @throws CappedAnswerException.ForAddress for an answer with {@code cap_reached} true, as
-     *     {@link #lookup(String, LookupOptions)} does.
+     * @throws CappedAnswerException.ForAddress for an answer whose {@code cap_reached} is true (none
+     *     is today), as {@link #lookup(String, LookupOptions)} does.
      */
     public Result myIp(LookupOptions options) {
         Objects.requireNonNull(options, "options");
@@ -314,13 +314,11 @@ public final class InternetData implements AutoCloseable {
      * and means something quite different: one is which address you are calling FROM, the other is
      * what the key you are calling WITH may spend.
      *
-     * <p>Unlike a lookup there is no useful unauthenticated answer, so a client built without an API
-     * key gets an unauthorized error rather than a partial one.
+     * <p>Needs an API key.
      *
-     * <p>Usage counts against the ALLOWANCE WINDOW - on a paid plan the anniversary of the
-     * subscription, not the calendar month and not the billing period, and on the free plan the UTC
-     * day - and it is the same number a lookup is gated on. It can lag by a few seconds,
-     * because requests are counted in memory and flushed in aggregate.
+     * <p>Usage counts against your organization's quota, from {@code window_start} to
+     * {@code window_end}, and it is the same number a lookup is gated on. It can lag by a few
+     * seconds, because requests are counted in memory and flushed in aggregate.
      *
      * <p>Deliberately NOT cached: the whole point is what has been spent, and a cached answer is a
      * wrong one within seconds of the next request.
@@ -361,7 +359,8 @@ public final class InternetData implements AutoCloseable {
      * <p>The number is sent as given, and the API refuses one it cannot read as a
      * {@link ErrorKind#BAD_REQUEST}. Not cached, and not batched.
      *
-     * @throws CappedAnswerException.ForAsn for an answer with {@code cap_reached} true.
+     * @throws CappedAnswerException.ForAsn for an answer whose {@code cap_reached} is true (none is
+     *     today).
      */
     public AsnResult lookupAsn(long asn, LookupOptions options) {
         Objects.requireNonNull(options, "options");
@@ -391,7 +390,8 @@ public final class InternetData implements AutoCloseable {
      * <p>The domain is sent as given, escaped for the path; the API normalizes it, and refuses one
      * it cannot read as a {@link ErrorKind#BAD_REQUEST}. Not cached, and not batched.
      *
-     * @throws CappedAnswerException.ForDomain for an answer with {@code cap_reached} true.
+     * @throws CappedAnswerException.ForDomain for an answer whose {@code cap_reached} is true (none
+     *     is today).
      */
     public DomainResult lookupDomain(String domain, LookupOptions options) {
         Objects.requireNonNull(domain, "domain");
@@ -428,12 +428,12 @@ public final class InternetData implements AutoCloseable {
      * error as its value, so one bad entry cannot lose the rest of the answers: the API reports a
      * per-entry failure with the status the single lookup would have answered, and a chunk that
      * fails as a whole marks every address in it. Iteration order is the order the addresses were
-     * first seen in the input. The batch endpoint needs a paid plan: without a key every address in
-     * a request of two or more carries an {@link ErrorKind#UNAUTHORIZED} error, and a free-plan
-     * key's request of two or more a {@link ErrorKind#BAD_REQUEST} (HTTP 402). A request of one
-     * address is answered as its lookup would be. An entry answered with {@code cap_reached} true
-     * is that address's {@link CappedAnswerException.ForAddress}, fresh or from the cache, and the
-     * batch still returns.
+     * first seen in the input. The batch endpoint needs a paid plan: a free-plan key's request of
+     * two or more is a {@link ErrorKind#BAD_REQUEST} (HTTP 402). A request of one address is
+     * answered as its lookup would be. An entry the API refuses for a spent quota is that address's
+     * error, {@link ErrorKind#QUOTA_EXCEEDED}, and the batch still returns. An entry answered with
+     * {@code cap_reached} true (none is today) is that address's {@link
+     * CappedAnswerException.ForAddress}, fresh or from the cache.
      */
     public LinkedHashMap<String, BatchResult> lookupBatch(Collection<String> ips, BatchOptions options) {
         Objects.requireNonNull(ips, "ips");
@@ -812,11 +812,10 @@ public final class InternetData implements AutoCloseable {
     }
 
     // How long a cached answer lives: the client's TTL, but a minute at most for one whose
-    // cap_reached is true. That answer is the reduced one until an upgrade, a raised
-    // cap, the next UTC day on the free plan or a paid plan's new window ends it, so a whole TTL would
-    // keep serving it after any of them; it stays cached for that minute, so a busy address does not
-    // go to the API on every repeat. An answer that replaces another takes its own life, and reading
-    // one never extends it.
+    // cap_reached is true. That answer holds only until the quota resets or the plan changes, so a
+    // whole TTL would keep serving it after either; it stays cached for that minute, so a busy
+    // address does not go to the API on every repeat. An answer that replaces another takes its own
+    // life, and reading one never extends it.
     private static final class AnswerLife implements Expiry<Key, Result> {
         private final long ttl;
 
@@ -880,11 +879,9 @@ public final class InternetData implements AutoCloseable {
         private Builder() {}
 
         /**
-         * Your API key, from the console. Without one a lookup needs no key to try and answers the
-         * basics; a free key answers every field on its organization's first lookups each UTC day,
-         * then the basics. A batch needs a key on a paid plan; the database endpoints want a key
-         * carrying the {@code db.download} scope. The key is trimmed, and one of blanks alone is no
-         * key.
+         * Your API key, from the console at https://app.internetdata.io, where a free one needs no
+         * card. A batch needs a key on a paid plan; the database endpoints want a key carrying the
+         * {@code db.download} scope. The key is trimmed, and one of blanks alone is no key.
          *
          * @throws IllegalArgumentException for a key holding a control character or a character
          *     outside ASCII, which no call could send.
@@ -924,9 +921,8 @@ public final class InternetData implements AutoCloseable {
 
         /**
          * How long an answer stays fresh. Default 1 hour. An answer whose {@code cap_reached} is
-         * true is kept a minute at most, or this long when it is shorter: it is the reduced answer
-         * only until an upgrade, a raised cap, the next UTC day on the free plan or a paid plan's
-         * new window ends it. Each lookup that finds it cached raises again.
+         * true (none is today) is kept a minute at most, or this long when it is shorter. Each
+         * lookup that finds it cached raises again.
          */
         public Builder cacheTtl(Duration cacheTtl) {
             this.cacheTtl = Objects.requireNonNull(cacheTtl, "cacheTtl");
