@@ -8,8 +8,9 @@ import static org.junit.jupiter.api.Assertions.fail;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
-import io.internetdata.CappedAnswerException;
+import io.internetdata.ErrorKind;
 import io.internetdata.InternetData;
+import io.internetdata.InternetDataException;
 import io.internetdata.Result;
 
 import java.io.IOException;
@@ -53,17 +54,21 @@ final class Staging {
     /** The wire name of every member a plan may leave out, mapped to the accessor the client puts it on. */
     static final Map<String, Function<Result, Optional<?>>> ACCESSORS = accessors();
 
+    /**
+     * Every member the basics leave out, by its wire name: the accessors' and the two a release after
+     * the one this suite resolves may add, which it reads off the wire alone ({@code is_ispproxy} and
+     * {@code ispproxy}, on a paid plan).
+     */
+    static final Set<String> PAID_ON_THE_WIRE = paidOnTheWire();
+
     /** The client, and the recorder underneath it. */
     record Probe(InternetData client, RecordingHttpClient recorder) {}
 
-    /**
-     * One lookup's answer, alongside what the wire actually carried. {@code capped} is a keyed lookup
-     * that raised {@code quota_exceeded}: the organization's lookups with every field were used up,
-     * and {@code result} is the basics the error carries.
-     */
-    record Answer(String baseUrl, Result result, Map<String, Object> raw, boolean carriedKey, boolean capped) {}
+    /** One lookup's answer, alongside what the wire actually carried. */
+    record Answer(String baseUrl, Result result, Map<String, Object> raw, boolean carriedKey) {}
 
-    private static final Map<String, Answer> ANSWERS = new ConcurrentHashMap<>();
+    /** An answer, or empty for a keyed lookup its organization's spent quota refused. */
+    private static final Map<String, Optional<Answer>> ANSWERS = new ConcurrentHashMap<>();
     private static final ObjectMapper MAPPER = new ObjectMapper()
             .setSerializationInclusion(JsonInclude.Include.NON_NULL);
     private static Probe probe;
@@ -107,39 +112,61 @@ final class Staging {
 
     /** The keyless answer for {@link #PROBE} on {@code baseUrl}, one lookup for the whole run. */
     static Answer keyless(String baseUrl) {
-        return ANSWERS.computeIfAbsent("keyless " + baseUrl, ignored -> answerOn(clientFor(baseUrl, ""), baseUrl));
+        return ANSWERS.computeIfAbsent("keyless " + baseUrl, ignored -> answerOn(clientFor(baseUrl, ""), baseUrl))
+                .orElseThrow(() -> new AssertionError(baseUrl + ": a lookup without a key was refused"));
     }
 
     /**
      * The CI key's answer for {@link #PROBE} on staging, one lookup for the whole run, since each
-     * spends one of the organization's lookups.
+     * spends one of the organization's lookups, or empty when the organization's quota is spent and
+     * the lookup raised {@code quota_exceeded}, whose shape has been asserted by then.
      */
-    static Answer keyed() {
+    static Optional<Answer> keyed() {
         return ANSWERS.computeIfAbsent("keyed", ignored -> {
-            Answer answer = answerOn(keyedClient(), BASE_URL);
+            Probe probe = keyedClient();
+            Optional<Answer> answer = answerOn(probe, BASE_URL);
             // Checked HERE rather than in one test, so no comparison anywhere can be made against an
             // answer that silently ran unauthenticated: it would answer the keyless shape, which
             // satisfies every containment check vacuously.
-            if (!answer.carriedKey()) {
+            if (!probe.recorder().carriedKey()) {
                 fail("the key never reached the wire");
             }
             return answer;
         });
     }
 
-    // A key whose organization has spent the day's full lookups raises with the basics as the error's
-    // result: either way the answer is read, and which one a run sees is asserted by relation.
-    private static Answer answerOn(Probe probe, String baseUrl) {
+    // A free key answers the basics until its organization's quota is spent and then is refused: either
+    // way the lookup is read, and which one a run sees is asserted by relation.
+    private static Optional<Answer> answerOn(Probe probe, String baseUrl) {
         Result result;
-        boolean capped = false;
         try {
             result = probe.client().lookup(PROBE);
-        } catch (CappedAnswerException.ForAddress error) {
-            result = error.result();
-            capped = true;
+        } catch (InternetDataException error) {
+            if (error.kind() != ErrorKind.QUOTA_EXCEEDED) {
+                throw error;
+            }
+            assertSpentQuota(error);
+            assertEquals(List.of("/" + PROBE), probe.recorder().facts().stream().map(fact -> fact.path()).toList(),
+                    baseUrl + ": a spent quota is sent once, never retried");
+            return Optional.empty();
         }
-        return new Answer(baseUrl, result, jsonBody(probe.recorder(), "/" + PROBE),
-                probe.recorder().carriedKey(), capped);
+        return Optional.of(new Answer(baseUrl, result, jsonBody(probe.recorder(), "/" + PROBE),
+                probe.recorder().carriedKey()));
+    }
+
+    /** A spent quota is a 429 without Retry-After, which the client never retries. */
+    static void assertSpentQuota(InternetDataException error) {
+        assertEquals(ErrorKind.QUOTA_EXCEEDED, error.kind(), "a refusal other than a spent quota: " + error);
+        assertEquals(Optional.of(429), error.statusCode());
+        assertFalse(error.retryable());
+    }
+
+    /** The basics carry no paid member: each is absent from the wire, never present and false. */
+    static void assertTheBasics(Answer answer) {
+        for (String member : PAID_ON_THE_WIRE) {
+            assertFalse(answer.raw().containsKey(member),
+                    answer.baseUrl() + ": " + member + " is a paid member, and the basics serve none");
+        }
     }
 
     /**
@@ -188,7 +215,7 @@ final class Staging {
         // flag is read off the wire, never inferred, and it matches what the call did.
         if (answer.carriedKey()) {
             assertTrue(raw.get("cap_reached") instanceof Boolean, where + ": an answer to a key carries cap_reached");
-            assertEquals(answer.capped(), raw.get("cap_reached"), where + ": the call raised exactly when it was true");
+            assertEquals(false, raw.get("cap_reached"), where + ": a quota that answers is not spent");
         } else {
             assertFalse(raw.containsKey("cap_reached"), where + ": an answer without a key carries no cap_reached");
         }
@@ -256,6 +283,13 @@ final class Staging {
         map.put("hosted_domains", Result::hostedDomains);
         map.put("cap_reached", Result::capReached);
         return Map.copyOf(map);
+    }
+
+    private static Set<String> paidOnTheWire() {
+        Set<String> out = new TreeSet<>(ACCESSORS.keySet());
+        out.remove("cap_reached");
+        out.addAll(Set.of("is_ispproxy", "ispproxy"));
+        return Set.copyOf(out);
     }
 
     private static String key() {

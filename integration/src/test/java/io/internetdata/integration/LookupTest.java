@@ -8,7 +8,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import io.internetdata.AsnResult;
 import io.internetdata.BatchResult;
 import io.internetdata.Bogon;
-import io.internetdata.CappedAnswerException;
 import io.internetdata.DomainResult;
 import io.internetdata.ErrorKind;
 import io.internetdata.InternetDataException;
@@ -47,6 +46,7 @@ class LookupTest {
 
         assertFalse(answer.carriedKey(), baseUrl + ": a client without a key sent one");
         Staging.assertShape(answer);
+        Staging.assertTheBasics(answer);
     }
 
     @ParameterizedTest(name = "{0}")
@@ -122,28 +122,33 @@ class LookupTest {
     }
 
     @Test
-    void aKeyReachesTheWireAndItsAnswerKeepsTheShape() {
+    void aKeyReachesTheWireAndItsAnswerIsTheBasicsOrASpentQuota() {
         skipWithoutAKey();
-        Answer answer = Staging.keyed();
+        // Empty is a spent quota, refused as quota_exceeded and sent once, which keyed() has asserted.
+        Optional<Answer> keyed = Staging.keyed();
+        if (keyed.isEmpty()) {
+            return;
+        }
+        Answer answer = keyed.get();
 
         assertTrue(answer.carriedKey(), "the key never reached the wire");
         Staging.assertShape(answer);
-        // A free key's first lookups each UTC day are answered in full, and the rest raise
-        // quota_exceeded with the basics: which half a run sees depends on the day's count, so the
-        // answer is asserted by relation, whichever it is.
+        // A free key's answer is the basics on its organization's quota, and the quota is not spent
+        // while it answers: every paid member is absent and cap_reached is false.
         assertInstanceOf(Boolean.class, answer.raw().get("cap_reached"), "cap_reached is a flag");
-        assertEquals(answer.capped(), answer.raw().get("cap_reached"), "the lookup raised exactly when it was true");
-        assertEquals(!answer.capped(), answer.raw().containsKey("is_vpn"),
-                "is_vpn is served exactly while the day's full answers last");
-        if (answer.capped()) {
-            assertEquals(Optional.of(true), answer.result().capReached());
-        }
+        assertEquals(false, answer.raw().get("cap_reached"), "a quota that answers is not spent");
+        assertEquals(Optional.of(false), answer.result().capReached());
+        Staging.assertTheBasics(answer);
     }
 
     @Test
     void aKeyedAnswerServesASupersetOfTheKeylessOneAndAbsentIsNeverFalse() {
         skipWithoutAKey();
-        Answer keyed = Staging.keyed();
+        Optional<Answer> answered = Staging.keyed();
+        if (answered.isEmpty()) {
+            return;
+        }
+        Answer keyed = answered.get();
         Answer keyless = Staging.keyless(Staging.BASE_URL);
 
         Set<String> served = new LinkedHashSet<>(keyed.raw().keySet());
@@ -151,18 +156,23 @@ class LookupTest {
         for (String member : free) {
             assertTrue(served.contains(member), "the key's answer drops " + member + ", which the basics serve");
         }
+        boolean freePlan = "free".equals(Staging.client().myEntitlement().getPlan().getKey());
         int compared = 0;
         for (String member : served) {
             // cap_reached is on every answer to a key and on none without one, so it says nothing of the plan.
-            if (!free.contains(member) && !member.equals("cap_reached") && Staging.ACCESSORS.containsKey(member)) {
+            if (free.contains(member) || member.equals("cap_reached")) {
+                continue;
+            }
+            // The free plan answers the basics and nothing beyond them; a plan that does serves a member
+            // the basics lack, which must read as empty on the keyless answer.
+            assertFalse(freePlan, "the free plan's key serves " + member + ", which the basics lack");
+            if (Staging.ACCESSORS.containsKey(member)) {
                 assertTrue(Staging.ACCESSORS.get(member).apply(keyless.result()).isEmpty(),
                         member + " is not in the basics, so it must read as empty");
                 compared++;
             }
         }
-        // A spent day answers the basics, which makes the comparison a no-op. Say so rather than
-        // passing on nothing.
-        Assumptions.assumeTrue(compared > 0, "the key's answer serves no member the basics lack today");
+        Assumptions.assumeTrue(freePlan || compared > 0, "the key's answer serves no member the basics lack today");
     }
 
     @Test
@@ -193,15 +203,19 @@ class LookupTest {
 
         LinkedHashMap<String, BatchResult> got = probe.client().lookupBatch(List.of(Staging.PROBE));
 
-        // The answer, or quota_exceeded carrying it when the organization's full lookups are spent.
+        // The answer, or quota_exceeded when the organization's quota is spent.
         BatchResult entry = got.get(Staging.PROBE);
-        Result decoded = entry.isSuccess() ? entry.orElseThrow() : cappedResult(entry);
         assertTrue(probe.recorder().carriedKey(), "the key never reached the wire");
+        if (!entry.isSuccess()) {
+            Staging.assertSpentQuota(entry.error().orElseThrow());
+            return;
+        }
+        Result decoded = entry.orElseThrow();
         Map<String, Object> served = Staging.jsonBody(probe.recorder(), "/batch");
         Object answer = served.get("results") instanceof Map<?, ?> results ? results.get(Staging.PROBE) : null;
         assertEquals(Staging.membersOf(answer), Staging.membersOf(decoded.raw()),
                 "the batch's answer decoded other members than were served");
-        assertEquals(!entry.isSuccess(), decoded.capReached().orElse(false), "the entry failed exactly when capped");
+        assertEquals(false, decoded.capReached().orElse(false), "a quota that answers is not spent");
     }
 
     @Test
@@ -217,13 +231,6 @@ class LookupTest {
                 "the allowance window ends before it starts");
         System.out.println("CI key: plan " + entitlement.getPlan().getKey() + ", "
                 + entitlement.getUsage().getRequests() + " of " + entitlement.getUsage().getQuota() + " this window");
-    }
-
-    private static Result cappedResult(BatchResult entry) {
-        InternetDataException error = entry.error().orElseThrow();
-        assertEquals(ErrorKind.QUOTA_EXCEEDED, error.kind(), "a batch of one failed: " + error);
-        assertFalse(error.retryable());
-        return assertInstanceOf(CappedAnswerException.ForAddress.class, error).result();
     }
 
     private static void skipWithoutAKey() {
