@@ -1159,7 +1159,7 @@ class ConformanceTest {
         Map<String, Set<String>> checked = new java.util.TreeMap<>();
         RequiredMembers.DAYS.forEach((model, days) ->
                 checked.put(model.getSimpleName(), new java.util.TreeSet<>(days)));
-        assertEquals(23, kept.values().stream().mapToInt(Set::size).sum(), "keep_types.py's list");
+        assertEquals(25, kept.values().stream().mapToInt(Set::size).sum(), "keep_types.py's list");
         assertEquals(kept, checked);
     }
 
@@ -1208,8 +1208,8 @@ class ConformanceTest {
                 io.internetdata.model.DownloadList.class, io.internetdata.model.DatabaseChecksumsResponse.class);
         // A detail object is {} under a false flag, so the spec requires none of its members.
         Set<Class<?>> unchecked = Set.of(io.internetdata.model.ClassDetail.class,
-                io.internetdata.model.ProxyDetail.class, io.internetdata.model.PubproxyDetail.class,
-                io.internetdata.model.CarrierDetail.class, io.internetdata.model.SatelliteDetail.class,
+                io.internetdata.model.ProxyDetail.class, io.internetdata.model.IspproxyDetail.class,
+                io.internetdata.model.PubproxyDetail.class, io.internetdata.model.CarrierDetail.class, io.internetdata.model.SatelliteDetail.class,
                 io.internetdata.model.SshDetail.class, io.internetdata.model.SmtpDetail.class,
                 io.internetdata.model.DnsResolverDetail.class, io.internetdata.model.BitTorrentDetail.class,
                 io.internetdata.model.DisposableDetail.class, io.internetdata.model.BotDetail.class);
@@ -1821,6 +1821,7 @@ class ConformanceTest {
             case "is_resproxy" -> r.isResproxy();
             case "is_dcproxy" -> r.isDcproxy();
             case "is_mobproxy" -> r.isMobproxy();
+            case "is_ispproxy" -> r.isIspproxy();
             case "is_pubproxy" -> r.isPubproxy();
             case "is_hosting" -> r.isHosting();
             case "is_cdn" -> r.isCdn();
@@ -1839,6 +1840,7 @@ class ConformanceTest {
             case "resproxy" -> r.resproxy();
             case "dcproxy" -> r.dcproxy();
             case "mobproxy" -> r.mobproxy();
+            case "ispproxy" -> r.ispproxy();
             case "pubproxy" -> r.pubproxy();
             case "hosting" -> r.hosting();
             case "cdn" -> r.cdn();

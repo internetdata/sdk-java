@@ -46,6 +46,7 @@ import io.internetdata.model.DomainReverseIp;
 import io.internetdata.model.DomainReverseMx;
 import io.internetdata.model.DomainReverseNs;
 import io.internetdata.model.DomainWeb;
+import io.internetdata.model.IspproxyDetail;
 import io.internetdata.model.Location;
 import io.internetdata.model.LookupResponse;
 import io.internetdata.model.ProxyDetail;

@@ -64,6 +64,7 @@ import io.internetdata.model.EntitlementApikey;
 import io.internetdata.model.EntitlementPlan;
 import io.internetdata.model.EntitlementUsage;
 import io.internetdata.model.HostedDomains;
+import io.internetdata.model.IspproxyDetail;
 import io.internetdata.model.Location;
 import io.internetdata.model.LookupResponse;
 import io.internetdata.model.ProxyDetail;
@@ -199,6 +200,7 @@ final class RequiredMembers extends BeanDeserializerModifier {
     static final Map<Class<?>, Set<String>> DAYS = Map.ofEntries(
             Map.entry(ClassDetail.class, Set.of("last_seen")),
             Map.entry(ProxyDetail.class, Set.of("first_seen", "last_seen")),
+            Map.entry(IspproxyDetail.class, Set.of("first_seen", "last_seen")),
             Map.entry(PubproxyDetail.class, Set.of("last_seen")),
             Map.entry(BotDetail.class, Set.of("first_seen", "last_seen")),
             Map.entry(SshDetail.class, Set.of("first_seen", "last_seen")),

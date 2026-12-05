@@ -33,6 +33,7 @@ import io.internetdata.model.ClassDetail;
 import io.internetdata.model.Company;
 import io.internetdata.model.DnsResolverDetail;
 import io.internetdata.model.HostedDomains;
+import io.internetdata.model.IspproxyDetail;
 import io.internetdata.model.Location;
 import io.internetdata.model.ProxyDetail;
 import io.internetdata.model.PubproxyDetail;
@@ -63,6 +64,7 @@ import io.internetdata.internal.ApiClient;
   LookupResponse.JSON_PROPERTY_IS_RESPROXY,
   LookupResponse.JSON_PROPERTY_IS_DCPROXY,
   LookupResponse.JSON_PROPERTY_IS_MOBPROXY,
+  LookupResponse.JSON_PROPERTY_IS_ISPPROXY,
   LookupResponse.JSON_PROPERTY_IS_PUBPROXY,
   LookupResponse.JSON_PROPERTY_IS_HOSTING,
   LookupResponse.JSON_PROPERTY_IS_CDN,
@@ -81,6 +83,7 @@ import io.internetdata.internal.ApiClient;
   LookupResponse.JSON_PROPERTY_RESPROXY,
   LookupResponse.JSON_PROPERTY_DCPROXY,
   LookupResponse.JSON_PROPERTY_MOBPROXY,
+  LookupResponse.JSON_PROPERTY_ISPPROXY,
   LookupResponse.JSON_PROPERTY_PUBPROXY,
   LookupResponse.JSON_PROPERTY_HOSTING,
   LookupResponse.JSON_PROPERTY_CDN,
@@ -137,6 +140,10 @@ public class LookupResponse {
   public static final String JSON_PROPERTY_IS_MOBPROXY = "is_mobproxy";
   @javax.annotation.Nullable
   private Boolean isMobproxy;
+
+  public static final String JSON_PROPERTY_IS_ISPPROXY = "is_ispproxy";
+  @javax.annotation.Nullable
+  private Boolean isIspproxy;
 
   public static final String JSON_PROPERTY_IS_PUBPROXY = "is_pubproxy";
   @javax.annotation.Nullable
@@ -209,6 +216,10 @@ public class LookupResponse {
   public static final String JSON_PROPERTY_MOBPROXY = "mobproxy";
   @javax.annotation.Nullable
   private ProxyDetail mobproxy;
+
+  public static final String JSON_PROPERTY_ISPPROXY = "ispproxy";
+  @javax.annotation.Nullable
+  private IspproxyDetail ispproxy;
 
   public static final String JSON_PROPERTY_PUBPROXY = "pubproxy";
   @javax.annotation.Nullable
@@ -490,6 +501,30 @@ public class LookupResponse {
   @JsonInclude(value = JsonInclude.Include.USE_DEFAULTS)
   public void setIsMobproxy(@javax.annotation.Nullable Boolean isMobproxy) {
     this.isMobproxy = isMobproxy;
+  }
+
+
+  public LookupResponse isIspproxy(@javax.annotation.Nullable Boolean isIspproxy) {
+    this.isIspproxy = isIspproxy;
+    return this;
+  }
+
+  /**
+   * In ISP Proxy IP&#39;s 90-day window: a proxy server in a datacenter, on address space an internet service provider registers or announces. On a paid plan.
+   * @return isIspproxy
+   */
+  @javax.annotation.Nullable
+  @JsonProperty(value = JSON_PROPERTY_IS_ISPPROXY, required = false)
+  @JsonInclude(value = JsonInclude.Include.USE_DEFAULTS)
+  public Boolean getIsIspproxy() {
+    return isIspproxy;
+  }
+
+
+  @JsonProperty(value = JSON_PROPERTY_IS_ISPPROXY, required = false)
+  @JsonInclude(value = JsonInclude.Include.USE_DEFAULTS)
+  public void setIsIspproxy(@javax.annotation.Nullable Boolean isIspproxy) {
+    this.isIspproxy = isIspproxy;
   }
 
 
@@ -922,6 +957,30 @@ public class LookupResponse {
   @JsonInclude(value = JsonInclude.Include.USE_DEFAULTS)
   public void setMobproxy(@javax.annotation.Nullable ProxyDetail mobproxy) {
     this.mobproxy = mobproxy;
+  }
+
+
+  public LookupResponse ispproxy(@javax.annotation.Nullable IspproxyDetail ispproxy) {
+    this.ispproxy = ispproxy;
+    return this;
+  }
+
+  /**
+   * &#x60;{}&#x60; when &#x60;is_ispproxy&#x60; is false. On a paid plan.
+   * @return ispproxy
+   */
+  @javax.annotation.Nullable
+  @JsonProperty(value = JSON_PROPERTY_ISPPROXY, required = false)
+  @JsonInclude(value = JsonInclude.Include.USE_DEFAULTS)
+  public IspproxyDetail getIspproxy() {
+    return ispproxy;
+  }
+
+
+  @JsonProperty(value = JSON_PROPERTY_ISPPROXY, required = false)
+  @JsonInclude(value = JsonInclude.Include.USE_DEFAULTS)
+  public void setIspproxy(@javax.annotation.Nullable IspproxyDetail ispproxy) {
+    this.ispproxy = ispproxy;
   }
 
 
@@ -1483,6 +1542,7 @@ public class LookupResponse {
         Objects.equals(this.isResproxy, lookupResponse.isResproxy) &&
         Objects.equals(this.isDcproxy, lookupResponse.isDcproxy) &&
         Objects.equals(this.isMobproxy, lookupResponse.isMobproxy) &&
+        Objects.equals(this.isIspproxy, lookupResponse.isIspproxy) &&
         Objects.equals(this.isPubproxy, lookupResponse.isPubproxy) &&
         Objects.equals(this.isHosting, lookupResponse.isHosting) &&
         Objects.equals(this.isCdn, lookupResponse.isCdn) &&
@@ -1501,6 +1561,7 @@ public class LookupResponse {
         Objects.equals(this.resproxy, lookupResponse.resproxy) &&
         Objects.equals(this.dcproxy, lookupResponse.dcproxy) &&
         Objects.equals(this.mobproxy, lookupResponse.mobproxy) &&
+        Objects.equals(this.ispproxy, lookupResponse.ispproxy) &&
         Objects.equals(this.pubproxy, lookupResponse.pubproxy) &&
         Objects.equals(this.hosting, lookupResponse.hosting) &&
         Objects.equals(this.cdn, lookupResponse.cdn) &&
@@ -1527,7 +1588,7 @@ public class LookupResponse {
 
   @Override
   public int hashCode() {
-    return Objects.hash(ip, isBogon, isVpn, isTor, isRelay, isResproxy, isDcproxy, isMobproxy, isPubproxy, isHosting, isCdn, isBot, isAnycast, isCarrier, isSatellite, isSsh, isSmtp, isWeb, isDnsResolver, isBittorrent, vpn, tor, relay, resproxy, dcproxy, mobproxy, pubproxy, hosting, cdn, bot, carrier, satellite, ssh, smtp, web, dnsResolver, bittorrent, location, asn, company, hostname, abuse, whois, rwhois, reverseIp, hostedDomains, userAgent, capReached);
+    return Objects.hash(ip, isBogon, isVpn, isTor, isRelay, isResproxy, isDcproxy, isMobproxy, isIspproxy, isPubproxy, isHosting, isCdn, isBot, isAnycast, isCarrier, isSatellite, isSsh, isSmtp, isWeb, isDnsResolver, isBittorrent, vpn, tor, relay, resproxy, dcproxy, mobproxy, ispproxy, pubproxy, hosting, cdn, bot, carrier, satellite, ssh, smtp, web, dnsResolver, bittorrent, location, asn, company, hostname, abuse, whois, rwhois, reverseIp, hostedDomains, userAgent, capReached);
   }
 
   @Override
@@ -1542,6 +1603,7 @@ public class LookupResponse {
     sb.append("    isResproxy: ").append(toIndentedString(isResproxy)).append("\n");
     sb.append("    isDcproxy: ").append(toIndentedString(isDcproxy)).append("\n");
     sb.append("    isMobproxy: ").append(toIndentedString(isMobproxy)).append("\n");
+    sb.append("    isIspproxy: ").append(toIndentedString(isIspproxy)).append("\n");
     sb.append("    isPubproxy: ").append(toIndentedString(isPubproxy)).append("\n");
     sb.append("    isHosting: ").append(toIndentedString(isHosting)).append("\n");
     sb.append("    isCdn: ").append(toIndentedString(isCdn)).append("\n");
@@ -1560,6 +1622,7 @@ public class LookupResponse {
     sb.append("    resproxy: ").append(toIndentedString(resproxy)).append("\n");
     sb.append("    dcproxy: ").append(toIndentedString(dcproxy)).append("\n");
     sb.append("    mobproxy: ").append(toIndentedString(mobproxy)).append("\n");
+    sb.append("    ispproxy: ").append(toIndentedString(ispproxy)).append("\n");
     sb.append("    pubproxy: ").append(toIndentedString(pubproxy)).append("\n");
     sb.append("    hosting: ").append(toIndentedString(hosting)).append("\n");
     sb.append("    cdn: ").append(toIndentedString(cdn)).append("\n");
@@ -1666,6 +1729,11 @@ public class LookupResponse {
       joiner.add(String.format(java.util.Locale.ROOT, "%sis_mobproxy%s=%s", prefix, suffix, ApiClient.urlEncode(ApiClient.valueToString(getIsMobproxy()))));
     }
 
+    // add `is_ispproxy` to the URL query string
+    if (getIsIspproxy() != null) {
+      joiner.add(String.format(java.util.Locale.ROOT, "%sis_ispproxy%s=%s", prefix, suffix, ApiClient.urlEncode(ApiClient.valueToString(getIsIspproxy()))));
+    }
+
     // add `is_pubproxy` to the URL query string
     if (getIsPubproxy() != null) {
       joiner.add(String.format(java.util.Locale.ROOT, "%sis_pubproxy%s=%s", prefix, suffix, ApiClient.urlEncode(ApiClient.valueToString(getIsPubproxy()))));
@@ -1754,6 +1822,11 @@ public class LookupResponse {
     // add `mobproxy` to the URL query string
     if (getMobproxy() != null) {
       joiner.add(getMobproxy().toUrlQueryString(prefix + "mobproxy" + suffix));
+    }
+
+    // add `ispproxy` to the URL query string
+    if (getIspproxy() != null) {
+      joiner.add(getIspproxy().toUrlQueryString(prefix + "ispproxy" + suffix));
     }
 
     // add `pubproxy` to the URL query string

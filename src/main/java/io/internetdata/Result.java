@@ -9,6 +9,7 @@ import io.internetdata.model.ClassDetail;
 import io.internetdata.model.Company;
 import io.internetdata.model.DnsResolverDetail;
 import io.internetdata.model.HostedDomains;
+import io.internetdata.model.IspproxyDetail;
 import io.internetdata.model.Location;
 import io.internetdata.model.LookupResponse;
 import io.internetdata.model.ProxyDetail;
@@ -77,6 +78,7 @@ public final class Result {
                 .isResproxy(false)
                 .isDcproxy(false)
                 .isMobproxy(false)
+                .isIspproxy(false)
                 .isPubproxy(false)
                 .isHosting(false)
                 .isCdn(false)
@@ -95,6 +97,7 @@ public final class Result {
                 .resproxy(new ProxyDetail())
                 .dcproxy(new ProxyDetail())
                 .mobproxy(new ProxyDetail())
+                .ispproxy(new IspproxyDetail())
                 .pubproxy(new PubproxyDetail())
                 .hosting(new ClassDetail())
                 .cdn(new ClassDetail())
@@ -193,6 +196,14 @@ public final class Result {
 
     public Optional<Boolean> isMobproxy() {
         return Optional.ofNullable(raw.getIsMobproxy());
+    }
+
+    /**
+     * Whether the address is an ISP proxy: a proxy server in a datacenter, on address space an
+     * internet service provider registers or announces. On a paid plan.
+     */
+    public Optional<Boolean> isIspproxy() {
+        return Optional.ofNullable(raw.getIsIspproxy());
     }
 
     /** Whether a public proxy listens on the address, or its traffic left from it. On a paid plan. */
@@ -299,6 +310,11 @@ public final class Result {
 
     public Optional<ProxyDetail> mobproxy() {
         return Optional.ofNullable(raw.getMobproxy());
+    }
+
+    /** Detail for {@link #isIspproxy()}: empty when it is false. On a paid plan. */
+    public Optional<IspproxyDetail> ispproxy() {
+        return Optional.ofNullable(raw.getIspproxy());
     }
 
     /**

@@ -18,6 +18,8 @@ STRING_DAYS = [
     ("ClassDetail", "last_seen"),
     ("ProxyDetail", "first_seen"),
     ("ProxyDetail", "last_seen"),
+    ("IspproxyDetail", "first_seen"),
+    ("IspproxyDetail", "last_seen"),
     ("PubproxyDetail", "last_seen"),
     ("BotDetail", "first_seen"),
     ("BotDetail", "last_seen"),
