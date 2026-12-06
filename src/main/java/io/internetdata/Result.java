@@ -206,7 +206,10 @@ public final class Result {
         return Optional.ofNullable(raw.getIsIspproxy());
     }
 
-    /** Whether a public proxy listens on the address, or its traffic left from it. On a paid plan. */
+    /**
+     * Whether the address is in Public Proxy IP's 90-day window: a public proxy listens here, or its
+     * traffic left from here. On a paid plan.
+     */
     public Optional<Boolean> isPubproxy() {
         return Optional.ofNullable(raw.getIsPubproxy());
     }
