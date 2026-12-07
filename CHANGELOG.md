@@ -11,6 +11,10 @@ What each release changed for you, newest first. Each line is a commit's summary
 - Add reverse_ip, reverse_asn, reverse_ns, reverse_mx and a domain's company; deprecate hosted_domains and cohosted_domains ([`f16dcf3`](https://github.com/internetdata/sdk-java/commit/f16dcf37aba433e3cae2ec256ec7ff550dae1dad))
 - Read whether an address is an ISP proxy: isIspproxy and ispproxy ([`9752a25`](https://github.com/internetdata/sdk-java/commit/9752a25f285d63dd5f8c30432d17fa608f9a1da2))
 
+### Fixes
+
+- Middleware: log a spent quota (429 quota_exceeded) once a minute ([`3a6f8d7`](https://github.com/internetdata/sdk-java/commit/3a6f8d7cbb805859f97d4a9c8272751b44db21b6))
+
 ## 4.0.0 - 2026-12-01
 
 ### Breaking changes
