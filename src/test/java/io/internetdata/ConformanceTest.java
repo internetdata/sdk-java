@@ -198,9 +198,10 @@ class ConformanceTest {
     }
 
     /**
-     * Each plan's answer, for an address, an AS and a domain: what is present carries its value, a
-     * member the plan leaves out reads as empty and never as false, zero or an empty list, and so
-     * does one inside a shared object, which the generated model holds as null.
+     * Each plan's answer, for an address, an AS and a domain: what is present carries its value, and
+     * so does each member of a shared object the corpus lists with its value, so a member read into
+     * another fails; a member the plan leaves out reads as empty and never as false, zero or an
+     * empty list, and so does one inside a shared object, which the generated model holds as null.
      */
     @Test
     void eachLookupKeepsAbsentApartFromFalseAcrossEveryPlanShape() throws IOException {
@@ -254,6 +255,15 @@ class ConformanceTest {
                         for (JsonNode absent : within.getValue()) {
                             assertFalse(object.has(absent.asText()), name + ": " + within.getKey() + "."
                                     + absent.asText() + " must be ABSENT, not " + object.get(absent.asText()));
+                        }
+                    }
+                }
+                if (checked.has("presentIn")) {
+                    for (Map.Entry<String, JsonNode> within : checked.get("presentIn").properties()) {
+                        JsonNode object = MAPPER.valueToTree(member(answer, within.getKey()).orElseThrow());
+                        for (Map.Entry<String, JsonNode> served : within.getValue().properties()) {
+                            assertSameValue(served.getValue(), object.path(served.getKey()),
+                                    name + ": " + within.getKey() + "." + served.getKey());
                         }
                     }
                 }
@@ -1748,6 +1758,16 @@ class ConformanceTest {
     // compare whatever Java type holds them.
     private static JsonNode wire(Object value) {
         return normal(MAPPER.valueToTree(value));
+    }
+
+    // A number compares by value: a model holds a latitude as a BigDecimal where the corpus has a double.
+    private static void assertSameValue(JsonNode expected, JsonNode actual, String message) {
+        if (expected.isNumber() && actual.isNumber()) {
+            assertEquals(0, expected.decimalValue().compareTo(actual.decimalValue()),
+                    message + ": expected " + expected + " but was " + actual);
+        } else {
+            assertEquals(expected, actual, message);
+        }
     }
 
     private static JsonNode normal(JsonNode node) {
