@@ -1,7 +1,7 @@
 package io.internetdata.middleware;
 
 import io.internetdata.Bogon;
-import io.internetdata.CappedAnswerException;
+import io.internetdata.ErrorKind;
 import io.internetdata.LookupOptions;
 import io.internetdata.Result;
 import io.internetdata.InternetData;
@@ -33,8 +33,9 @@ public final class Core<R> {
     public static final int MAX_AGENTS_PER_ADDRESS = 4;
 
     private static final System.Logger LOG = System.getLogger("io.internetdata");
-    // The most often a capped answer is logged: a site that fails open under a spent quota sees
-    // every request fail the same way, and one line a request would be an outage of its own.
+    // The most often a quota_exceeded failure is logged, a capped answer and a spent quota's 429
+    // alike: a site that fails open under a spent quota sees every request fail the same way, and
+    // one line a request would be an outage of its own.
     private static final long CAPPED_LOG_EVERY = Duration.ofMinutes(1).toNanos();
 
     private final Options<R> options;
@@ -46,7 +47,7 @@ public final class Core<R> {
     private final List<Map<String, Object>> condition;
     private final Set<String> warned = Collections.newSetFromMap(new ConcurrentHashMap<>());
     private final LongSupplier nanos;
-    // When a capped answer was last logged, on nanos; null before the first.
+    // When a quota_exceeded failure was last logged, on nanos; null before the first.
     private final AtomicReference<Long> cappedLoggedAt = new AtomicReference<>();
 
     /**
@@ -134,10 +135,11 @@ public final class Core<R> {
      * Classify one request. Answers null when {@code skip} claimed it.
      *
      * <p>A failed LOOKUP is not thrown: it lands on {@link Lookup#error()} and the request is let
-     * through. A capped answer is a failed lookup: nothing is attached, {@code failClosed} refuses,
-     * and it is logged at error level, naming {@code quota_exceeded}, at most once a minute for this
-     * instance. What CAN throw is a misconfiguration - a condition naming a member the plan does
-     * not serve, with {@code onMissingField} set to THROW.
+     * through. A capped answer, or a key past its quota (a 429 with no answer), is a failed lookup:
+     * nothing is attached, {@code failClosed} refuses, and it is logged at error level, naming
+     * {@code quota_exceeded}, at most once a minute for this instance. Any other failure logs
+     * nothing. What CAN throw is a misconfiguration - a condition naming a member the plan does not
+     * serve, with {@code onMissingField} set to THROW.
      */
     public Lookup evaluate(R request) {
         if (options.skip != null && options.skip.test(request)) {
@@ -149,7 +151,7 @@ public final class Core<R> {
             warn("could not resolve a client address from this request; pass an ipSelector that "
                     + "knows where yours comes from");
             return new Lookup(options.failClosed, null, null,
-                    new InternetDataException(io.internetdata.ErrorKind.BAD_REQUEST,
+                    new InternetDataException(ErrorKind.BAD_REQUEST,
                             "no client address on the request"));
         }
         if (Bogon.isBogon(ip)) {
@@ -169,7 +171,7 @@ public final class Core<R> {
         try {
             result = client.lookup(ip, perCall);
         } catch (InternetDataException e) {
-            if (e instanceof CappedAnswerException) {
+            if (e.kind() == ErrorKind.QUOTA_EXCEEDED) {
                 logCapped(e);
             }
             return new Lookup(options.failClosed, ip, null, e);
