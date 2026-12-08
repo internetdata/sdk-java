@@ -10,10 +10,12 @@ What each release changed for you, newest first. Each line is a commit's summary
 - Middleware: let a verified crawler through with allowBots ([`55cd8c2`](https://github.com/internetdata/sdk-java/commit/55cd8c2ecdd676c9c68fdf65ccab7c9e3b7784b0))
 - Add reverse_ip, reverse_asn, reverse_ns, reverse_mx and a domain's company; deprecate hosted_domains and cohosted_domains ([`f16dcf3`](https://github.com/internetdata/sdk-java/commit/f16dcf37aba433e3cae2ec256ec7ff550dae1dad))
 - Read whether an address is an ISP proxy: isIspproxy and ispproxy ([`9752a25`](https://github.com/internetdata/sdk-java/commit/9752a25f285d63dd5f8c30432d17fa608f9a1da2))
+- Middleware: allowBots sends the User-Agent of 36 more named crawlers ([`7aa9d16`](https://github.com/internetdata/sdk-java/commit/7aa9d169c3349bdf273eca1b552be3caee21564c))
 
 ### Fixes
 
 - Middleware: log a spent quota (429 quota_exceeded) once a minute ([`3a6f8d7`](https://github.com/internetdata/sdk-java/commit/3a6f8d7cbb805859f97d4a9c8272751b44db21b6))
+- Lookup: a string that is no IPv6 address is refused, not answered as one ([`22dfbcf`](https://github.com/internetdata/sdk-java/commit/22dfbcf6f1a77472f2c25ab7c1d83ec6f7de248f))
 
 ## 4.0.0 - 2026-12-01
 
