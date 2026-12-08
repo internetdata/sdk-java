@@ -136,6 +136,11 @@ public final class Bogon {
     // Handles the `::` run and a trailing IPv4 literal (::ffff:1.2.3.4), which several of the
     // canonical ranges use.
     private static BigInteger parseV6(String ip) {
+        // A colon at either end belongs to a "::" or to nothing: ":1::2" and "1:2:3:4:5:6:7:8:" are
+        // no address, though the field split below drops the empty field they leave.
+        if ((ip.startsWith(":") && !ip.startsWith("::")) || (ip.endsWith(":") && !ip.endsWith("::"))) {
+            return null;
+        }
         String a = ip;
         int lastColon = a.lastIndexOf(':');
         if (lastColon >= 0 && a.indexOf('.', lastColon) >= 0) {
@@ -179,7 +184,11 @@ public final class Bogon {
             }
             int value = 0;
             for (int i = 0; i < group.length(); i++) {
-                int digit = Character.digit(group.charAt(i), 16);
+                // ASCII only: Character.digit also reads another script's digits and fullwidth letters.
+                char c = group.charAt(i);
+                int digit = c >= '0' && c <= '9' ? c - '0'
+                        : c >= 'a' && c <= 'f' ? c - 'a' + 10
+                        : c >= 'A' && c <= 'F' ? c - 'A' + 10 : -1;
                 if (digit < 0) {
                     return null;
                 }

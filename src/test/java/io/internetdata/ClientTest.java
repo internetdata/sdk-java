@@ -490,7 +490,12 @@ class ClientTest {
                 : StubHttpClient.Route.ok(StubHttpClient.answer(path)));
         try (InternetData client = InternetData.builder().httpClient(http).build()) {
             for (String target : List.of("AS15169", "15169", "example.com", "notanip", "", " 1.1.1.1", "1.2.3",
-                    "1.2.3.4.5", "256.1.1.1", "::g", "1::2::3", "[::1]", "fe80::1%eth0")) {
+                    "1.2.3.4.5", "256.1.1.1", "::g", "1::2::3", "[::1]", "fe80::1%eth0",
+                    // A colon at an end that no "::" holds, and another script's digits, which the
+                    // hex reader took: the first was answered locally as a bogon, the last sent.
+                    "::1:", ":1::2", "1:2:3:4:5:6:7:8:", ":1:2:3:4:5:6:7:8", "2001:db8::1:",
+                    "2001:db8::\u0661", "\uff12\uff10\uff10\uff11:4860::1", "2001:4860::\u0663")) {
+                assertFalse(Bogon.isBogon(target), "'" + target + "' is no address, so no bogon");
                 InternetDataException e = assertThrows(InternetDataException.class, () -> client.lookup(target),
                         "'" + target + "' was looked up");
                 assertEquals(ErrorKind.BAD_REQUEST, e.kind(), target);
