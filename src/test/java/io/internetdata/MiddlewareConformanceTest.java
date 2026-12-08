@@ -129,6 +129,26 @@ class MiddlewareConformanceTest {
         }
     }
 
+    // A link-local peer reads off a socket as "fe80::1%eth0": the zone is no part of the address, so
+    // the peer is the private one it is, answered locally, and no failed lookup for failClosed to refuse.
+    @Test
+    void aLinkLocalPeerWithItsZoneIsAPrivateAddressNotAFailedLookup() {
+        for (String peer : List.of("fe80::1%eth0", "fe80:0:0:0:1:2:3:4%2")) {
+            StubHttpClient http = StubHttpClient.of(Map.of());
+            try (InternetData client = InternetData.builder().httpClient(http).build()) {
+                Core<String> core = new Core<>(new Options<String>().client(client).failClosed(true)
+                        .blockCondition(Map.of("is_vpn", true)).onWarn(warning -> { }), request -> peer);
+
+                Lookup found = core.evaluate("request");
+                assertFalse(found.isBlocked(), peer);
+                assertTrue(found.error().isEmpty(), peer);
+                assertTrue(found.result().orElseThrow().isBogon(), peer);
+                assertEquals(peer.substring(0, peer.indexOf('%')), found.ip().orElseThrow());
+                assertEquals(0, http.calls.size());
+            }
+        }
+    }
+
     // An upper bound is met by a zero, so only it tells an absent member from its zero value:
     // The free answer carries no latitude and no resproxy.
     @Test
