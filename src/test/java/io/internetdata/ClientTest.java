@@ -124,6 +124,15 @@ class ClientTest {
     void theBuilderRefusesSettingsThatCannotWork() {
         assertThrows(IllegalArgumentException.class, () -> InternetData.builder().retries(-1));
         assertThrows(NullPointerException.class, () -> InternetData.builder().baseUrl(null));
+        // Built, each of these made a client whose every call threw the JDK's own exception.
+        for (String bad : List.of("", "   ", "api.internetdata.io", "//api.internetdata.io", "/api", "ftp://api.internetdata.io",
+                "mailto:support@internetdata.io", "http://", "https:///api", "http://[::1", "http://my_service:8080")) {
+            assertThrows(IllegalArgumentException.class, () -> InternetData.builder().baseUrl(bad), "'" + bad + "'");
+        }
+        for (String good : List.of("http://127.0.0.1:8080", "HTTPS://api.internetdata.io/", "http://[::1]:8080/prefix",
+                "https://api-staging.internetdata.io")) {
+            InternetData.builder().baseUrl(good).build().close();
+        }
         assertThrows(NullPointerException.class, () -> InternetData.builder().requestTimeout(null));
         assertThrows(NullPointerException.class, () -> InternetData.builder().httpClient(null));
     }

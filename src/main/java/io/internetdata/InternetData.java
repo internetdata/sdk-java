@@ -19,6 +19,7 @@ import java.net.Authenticator;
 import java.net.CookieHandler;
 import java.net.ProxySelector;
 import java.net.URI;
+import java.net.URISyntaxException;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.time.Duration;
@@ -894,6 +895,9 @@ public final class InternetData implements AutoCloseable {
         /**
          * Where the API is served. Default {@value InternetData#DEFAULT_BASE_URL}.
          *
+         * <p>An http or https URL with a host: anything else is refused here, where a call would
+         * otherwise fail with the JDK's own error.
+         *
          * <p>A trailing slash is dropped. Every path this client appends begins with one, and a
          * doubled slash is a different path to the server: production answers it with a redirect,
          * which this client does not follow, so every call would fail.
@@ -903,8 +907,27 @@ public final class InternetData implements AutoCloseable {
          */
         public Builder baseUrl(String baseUrl) {
             Objects.requireNonNull(baseUrl, "baseUrl");
-            this.baseUrl = baseUrl.replaceAll("/+$", "");
+            this.baseUrl = absolute(baseUrl.replaceAll("/+$", ""));
             return this;
+        }
+
+        // The JDK's client takes an absolute http or https URI with a host, and says so only when a
+        // request is built, so "api.internetdata.io" built a client whose every call threw the JDK's
+        // own IllegalArgumentException. The value is left out of the message: a URL may carry a login.
+        private static String absolute(String baseUrl) {
+            URI uri;
+            try {
+                uri = new URI(baseUrl);
+            } catch (URISyntaxException e) {
+                throw new IllegalArgumentException("baseUrl is not a URL: " + e.getReason(), e);
+            }
+            String scheme = uri.getScheme();
+            boolean web = scheme != null && (scheme.equalsIgnoreCase("http") || scheme.equalsIgnoreCase("https"));
+            if (!web || uri.getHost() == null) {
+                throw new IllegalArgumentException(
+                        "baseUrl must be an http or https URL with a host, such as " + DEFAULT_BASE_URL);
+            }
+            return baseUrl;
         }
 
         /** Pass {@code false} to disable caching. */
