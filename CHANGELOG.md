@@ -17,6 +17,7 @@ What each release changed for you, newest first. Each line is a commit's summary
 - Middleware: log a spent quota (429 quota_exceeded) once a minute ([`3a6f8d7`](https://github.com/internetdata/sdk-java/commit/3a6f8d7cbb805859f97d4a9c8272751b44db21b6))
 - Lookup: a string that is no IPv6 address is refused, not answered as one ([`22dfbcf`](https://github.com/internetdata/sdk-java/commit/22dfbcf6f1a77472f2c25ab7c1d83ec6f7de248f))
 - Builder: a base URL that is no http or https URL is refused where it is set ([`ea61f41`](https://github.com/internetdata/sdk-java/commit/ea61f4126dfb4ef9215e8f79d3fddd4ec662abe4))
+- Middleware: a link-local peer with its zone is a private address, not a failed lookup ([`da88b2f`](https://github.com/internetdata/sdk-java/commit/da88b2f981a6bc6def6b6df35cfe3a080ec2f982))
 
 ## 4.0.0 - 2026-12-01
 
