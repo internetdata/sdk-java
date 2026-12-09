@@ -11,6 +11,7 @@ What each release changed for you, newest first. Each line is a commit's summary
 - Add reverse_ip, reverse_asn, reverse_ns, reverse_mx and a domain's company; deprecate hosted_domains and cohosted_domains ([`f16dcf3`](https://github.com/internetdata/sdk-java/commit/f16dcf37aba433e3cae2ec256ec7ff550dae1dad))
 - Read whether an address is an ISP proxy: isIspproxy and ispproxy ([`9752a25`](https://github.com/internetdata/sdk-java/commit/9752a25f285d63dd5f8c30432d17fa608f9a1da2))
 - Middleware: allowBots sends the User-Agent of 36 more named crawlers ([`7aa9d16`](https://github.com/internetdata/sdk-java/commit/7aa9d169c3349bdf273eca1b552be3caee21564c))
+- Middleware: allowBots sends the User-Agent of 5 more named crawlers ([`2b40498`](https://github.com/internetdata/sdk-java/commit/2b40498b9a9f88aba0904f67bb3ac25ff08c5b91))
 
 ### Fixes
 
