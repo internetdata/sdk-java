@@ -216,20 +216,17 @@ class ClientTest {
 
     /**
      * The authorization server is the API's apex, so the OAuth calls drop {@code api.} from the base
-     * URL and make {@code api-<env>.} {@code <env>.}; any other base URL is theirs as given.
+     * URL and make {@code api-<env>.} {@code <env>.}; any other base URL is theirs as given. The base
+     * URLs and their apexes are the corpus's {@code oauth.apex} section.
      */
     @Test
     void theOauthCallsGoToTheApexOfTheApiHost() {
-        Map<String, String> apexes = new LinkedHashMap<>();
-        apexes.put(InternetData.DEFAULT_BASE_URL, "https://internetdata.io");
-        apexes.put("https://api-staging.internetdata.io", "https://staging.internetdata.io");
-        apexes.put("https://API.internetdata.io/", "https://internetdata.io");
-        apexes.put("https://internetdata.io", "https://internetdata.io");
-        apexes.put("https://staging.internetdata.io", "https://staging.internetdata.io");
-        apexes.put("http://127.0.0.1:8080", "http://127.0.0.1:8080");
-        apexes.put("https://apis.example.com", "https://apis.example.com");
-        apexes.put("https://api.example.com:8443/prefix", "https://example.com:8443/prefix");
-        apexes.forEach((baseUrl, apex) -> {
+        JsonNode cases = data.get("oauth").get("apex").get("cases");
+        assertTrue(cases.size() >= 12,
+                "the corpus holds " + cases.size() + " apex cases, expected at least 12");
+        for (JsonNode c : cases) {
+            String baseUrl = c.get("baseUrl").asText();
+            String apex = c.get("apex").asText();
             OauthStub http = OauthStub.answering(OauthStub.Answer.of(503, "{}"));
             try (InternetData client = InternetData.builder().httpClient(http).apiKey("k").retries(0)
                     .baseUrl(baseUrl).build()) {
@@ -239,7 +236,22 @@ class ClientTest {
                 assertEquals(java.net.URI.create(apex + "/.well-known/oauth-authorization-server"),
                         http.sent.get(0).uri(), baseUrl);
             }
-        });
+        }
+    }
+
+    /** The apex rewrite touches the host alone: a path after it stays. */
+    @Test
+    void theOauthApexKeepsThePathOfTheBaseUrl() {
+        String apex = "https://example.com:8443/prefix";
+        OauthStub http = OauthStub.answering(OauthStub.Answer.of(503, "{}"));
+        try (InternetData client = InternetData.builder().httpClient(http).apiKey("k").retries(0)
+                .baseUrl("https://api.example.com:8443/prefix").build()) {
+            assertTrue(client.oauth().authorizationUrl("cid", "http://127.0.0.1:8765/callback", "challenge")
+                    .startsWith(apex + "/oauth/authorize?"));
+            assertThrows(InternetDataException.class, () -> client.oauth().metadata());
+            assertEquals(java.net.URI.create(apex + "/.well-known/oauth-authorization-server"),
+                    http.sent.get(0).uri());
+        }
     }
 
     @Test
