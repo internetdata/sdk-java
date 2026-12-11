@@ -118,7 +118,11 @@ public final class DomainResult {
         return Optional.ofNullable(raw.getCompany());
     }
 
-    /** The IP ranges of the organization behind the domain. On a paid plan. */
+    /**
+     * The IP ranges of the organization behind the domain. {@code getDomains()} holds each of its
+     * domains they are listed under, and a range's {@code getDomain()} the one it is listed under;
+     * each is null when the answer does not carry it. On a paid plan.
+     */
     public Optional<DomainIpRanges> ipRanges() {
         return Optional.ofNullable(raw.getIpRanges());
     }

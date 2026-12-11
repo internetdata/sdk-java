@@ -16,6 +16,9 @@ import io.internetdata.internal.ApiClient;
 import io.internetdata.model.AsnLookupResponse;
 import io.internetdata.model.Database;
 import io.internetdata.model.DatabaseVersion;
+import io.internetdata.model.DomainIpRange;
+import io.internetdata.model.DomainIpRanges;
+import io.internetdata.model.DomainIpRangesDomain;
 import io.internetdata.model.DomainLookupResponse;
 import io.internetdata.model.LookupResponse;
 
@@ -664,6 +667,110 @@ class ConformanceTest {
             assertEquals(List.of("docs.example", "news.example", "wiki.example"),
                     d.backlinks().orElseThrow().getDomains());
         }
+    }
+
+    private static final String IP_RANGES_DOMAINS = "[{\"domain\": \"zoom.us\", \"total\": 1, \"ipv4\": 256},"
+            + " {\"domain\": \"zoom.com\", \"total\": 1, \"ipv4\": 256}]";
+
+    private static final String IP_RANGES_RANGES = "[{\"range\": \"192.0.2.0/24\", \"name\": \"EXAMPLE-NET\","
+            + " \"country\": \"US\", \"domain\": \"zoom.us\"},"
+            + " {\"range\": \"198.51.100.0/24\", \"name\": \"EXAMPLE-NET-2\", \"country\": \"US\"}]";
+
+    /**
+     * The paid domain answer with an organization's two domains in its {@code ip_ranges} and two
+     * ranges, the first listed under one of them, {@code edit} laid over the object.
+     */
+    private static String domainWithIpRanges(Consumer<ObjectNode> edit) throws IOException {
+        ObjectNode body = (ObjectNode) MAPPER.readTree(whole("domain/example.com"));
+        ObjectNode ranges = (ObjectNode) body.get("ip_ranges");
+        ranges.put("domain", "zoom.us").put("total", 2).put("ipv4", 512);
+        ranges.set("domains", MAPPER.readTree(IP_RANGES_DOMAINS));
+        ranges.set("ranges", MAPPER.readTree(IP_RANGES_RANGES));
+        edit.accept(ranges);
+        return body.toString();
+    }
+
+    /**
+     * The organization's domains its IP ranges are listed under read as served, each with its own
+     * counts, and so does the domain a range is listed under where it names one.
+     */
+    @Test
+    void aPaidDomainAnswerReadsTheDomainsItsIpRangesAreListedUnder() throws IOException {
+        StubHttpClient http = StubHttpClient.of(Map.of("domain/example.com",
+                StubHttpClient.Route.ok(domainWithIpRanges(ranges -> { }))));
+        try (InternetData client = clientOn(http).build()) {
+            DomainIpRanges ranges = client.lookupDomain("example.com").ipRanges().orElseThrow();
+            assertEquals("zoom.us", ranges.getDomain());
+            assertEquals(2, ranges.getTotal());
+            assertEquals(512, ranges.getIpv4());
+            assertEquals(List.of("zoom.us", "zoom.com"),
+                    ranges.getDomains().stream().map(DomainIpRangesDomain::getDomain).toList());
+            assertEquals(List.of(1, 1), ranges.getDomains().stream().map(DomainIpRangesDomain::getTotal).toList());
+            assertEquals(List.of(256, 256), ranges.getDomains().stream().map(DomainIpRangesDomain::getIpv4).toList());
+            assertEquals(Arrays.asList("zoom.us", null),
+                    ranges.getRanges().stream().map(DomainIpRange::getDomain).toList());
+        }
+    }
+
+    /**
+     * An answer without {@code domains}, or with it null, reads it as null, and a range without a
+     * {@code domain} reads null too: never an empty list or an empty string. One served empty is
+     * empty.
+     */
+    @Test
+    void anIpRangesAnswerWithoutDomainsReadsThemAbsentNotEmpty() throws IOException {
+        StubHttpClient http = StubHttpClient.of(Map.of(
+                "domain/example.com", StubHttpClient.Route.ok(whole("domain/example.com")),
+                "domain/example.net", StubHttpClient.Route.ok(domainWithIpRanges(r -> r.putNull("domains"))),
+                "domain/example.org", StubHttpClient.Route.ok(domainWithIpRanges(r -> r.putArray("domains")))));
+        try (InternetData client = clientOn(http).build()) {
+            DomainIpRanges without = client.lookupDomain("example.com").ipRanges().orElseThrow();
+            assertEquals(null, without.getDomains());
+            assertEquals(Arrays.asList((String) null), without.getRanges().stream().map(DomainIpRange::getDomain).toList());
+            assertEquals(null, client.lookupDomain("example.net").ipRanges().orElseThrow().getDomains());
+            assertEquals(List.of(), client.lookupDomain("example.org").ipRanges().orElseThrow().getDomains());
+        }
+    }
+
+    /**
+     * A {@code domains} that is no list, a null entry, an entry missing {@code domain}, {@code total}
+     * or {@code ipv4}, a member of the wrong type, and a range's {@code domain} that is no string are
+     * each refused as a bad {@code ranges} entry is: a retried server error carrying the status.
+     */
+    @Test
+    void anIpRangesDomainTheSpecDoesNotAllowIsARetriedServerError() throws IOException {
+        Map<String, Consumer<ObjectNode>> cases = new LinkedHashMap<>();
+        cases.put("domains of a string", r -> r.put("domains", "zoom.us"));
+        cases.put("domains of an object", r -> r.putObject("domains"));
+        cases.put("a null domains entry", r -> r.putArray("domains").addNull());
+        cases.put("a domains entry of a string", r -> r.putArray("domains").add("zoom.us"));
+        cases.put("a domains entry without its domain", r -> domainsEntry(r).remove("domain"));
+        cases.put("a domains entry without its total", r -> domainsEntry(r).remove("total"));
+        cases.put("a domains entry without its ipv4", r -> domainsEntry(r).remove("ipv4"));
+        cases.put("a domains entry with a null domain", r -> domainsEntry(r).putNull("domain"));
+        cases.put("a domains entry with a null total", r -> domainsEntry(r).putNull("total"));
+        cases.put("a domains entry with a null ipv4", r -> domainsEntry(r).putNull("ipv4"));
+        cases.put("a domains entry domain of 5", r -> domainsEntry(r).put("domain", 5));
+        cases.put("a domains entry total of \"x\"", r -> domainsEntry(r).put("total", "x"));
+        cases.put("a domains entry total of 1.5", r -> domainsEntry(r).put("total", 1.5));
+        cases.put("a domains entry ipv4 of \"256\"", r -> domainsEntry(r).put("ipv4", "256"));
+        cases.put("a domains entry ipv4 of 1.5", r -> domainsEntry(r).put("ipv4", 1.5));
+        cases.put("a range domain of 5", r -> ((ObjectNode) r.get("ranges").get(0)).put("domain", 5));
+        cases.put("a range domain of an object", r -> ((ObjectNode) r.get("ranges").get(0)).putObject("domain"));
+        for (Map.Entry<String, Consumer<ObjectNode>> each : cases.entrySet()) {
+            StubHttpClient http = StubHttpClient.of(Map.of("domain/example.com",
+                    StubHttpClient.Route.ok(domainWithIpRanges(each.getValue()))));
+            InternetData client = clientOn(http).retries(1).build();
+            InternetDataException err = assertThrows(InternetDataException.class,
+                    () -> client.lookupDomain("example.com"), each.getKey());
+            assertEquals(ErrorKind.SERVER_ERROR, err.kind(), each.getKey());
+            assertEquals(200, err.statusCode().orElseThrow(), each.getKey());
+            assertEquals(2, http.calls.size(), each.getKey() + ": retried");
+        }
+    }
+
+    private static ObjectNode domainsEntry(ObjectNode ranges) {
+        return (ObjectNode) ranges.get("domains").get(0);
     }
 
     /**

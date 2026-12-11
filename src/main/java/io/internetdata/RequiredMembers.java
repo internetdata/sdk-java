@@ -50,6 +50,7 @@ import io.internetdata.model.DomainDns;
 import io.internetdata.model.DomainHost;
 import io.internetdata.model.DomainIpRange;
 import io.internetdata.model.DomainIpRanges;
+import io.internetdata.model.DomainIpRangesDomain;
 import io.internetdata.model.DomainLookupResponse;
 import io.internetdata.model.DomainRedirects;
 import io.internetdata.model.DomainReverseIp;
@@ -144,6 +145,7 @@ final class RequiredMembers extends BeanDeserializerModifier {
             Map.entry(DnsNsRecord.class, List.of("host", "last_seen")),
             Map.entry(DnsCnameRecord.class, List.of("target", "last_seen")),
             Map.entry(DomainIpRanges.class, List.of("domain", "redirects_to", "total", "ipv4", "ranges")),
+            Map.entry(DomainIpRangesDomain.class, List.of("domain", "total", "ipv4")),
             Map.entry(DomainIpRange.class, List.of("range", "name", "country")),
             Map.entry(DomainHost.class, List.of("ip", "asn")),
             Map.entry(DomainReverseIp.class, List.of("ip", "total", "domains")),
@@ -184,12 +186,13 @@ final class RequiredMembers extends BeanDeserializerModifier {
             Asn.class, List.of("type"));
 
     /**
-     * The lookup answers, whose optional lists and maps a plan leaves out. The generator starts each
-     * at an empty one, so a member the plan leaves out would read as present and empty, the absent
-     * versus false mistake for a list: read without it, each stays absent.
+     * The lookup answers, whose optional lists and maps a plan leaves out, and a domain's IP ranges,
+     * whose {@code domains} an answer may leave out. The generator starts each at an empty one, so a
+     * member left out would read as present and empty, the absent versus false mistake for a list:
+     * read without it, each stays absent.
      */
     static final Set<Class<?>> ANSWERS = Set.of(LookupResponse.class, AsnLookupResponse.class,
-            DomainLookupResponse.class);
+            DomainLookupResponse.class, DomainIpRanges.class);
 
     /**
      * The days an answer hands back as the served string, by model, each of which must be RFC 3339's
