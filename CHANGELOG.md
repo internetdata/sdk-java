@@ -12,6 +12,9 @@ What each release changed for you, newest first. Each line is a commit's summary
 - Read whether an address is an ISP proxy: isIspproxy and ispproxy ([`9752a25`](https://github.com/internetdata/sdk-java/commit/9752a25f285d63dd5f8c30432d17fa608f9a1da2))
 - Middleware: allowBots sends the User-Agent of 36 more named crawlers ([`7aa9d16`](https://github.com/internetdata/sdk-java/commit/7aa9d169c3349bdf273eca1b552be3caee21564c))
 - Middleware: allowBots sends the User-Agent of 5 more named crawlers ([`2b40498`](https://github.com/internetdata/sdk-java/commit/2b40498b9a9f88aba0904f67bb3ac25ff08c5b91))
+- Five more crawler terms, and four more OAuth host test vectors ([`17cf821`](https://github.com/internetdata/sdk-java/commit/17cf82104a1acd8f17143625f28285c85e24d386))
+- Nine more crawler terms, and drop an OAuth host test vector that names no valid host ([`fb63b42`](https://github.com/internetdata/sdk-java/commit/fb63b425d7f980c12ce7993ed278e3e1b2e54c19))
+- Read the domains an organization's IP ranges are listed under: ip_ranges.domains and a range's domain ([`1b47011`](https://github.com/internetdata/sdk-java/commit/1b47011f26893a984a407d606d268d22d4a813ec))
 
 ### Fixes
 
