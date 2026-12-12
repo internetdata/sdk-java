@@ -15,6 +15,7 @@ What each release changed for you, newest first. Each line is a commit's summary
 - Five more crawler terms, and four more OAuth host test vectors ([`17cf821`](https://github.com/internetdata/sdk-java/commit/17cf82104a1acd8f17143625f28285c85e24d386))
 - Nine more crawler terms, and drop an OAuth host test vector that names no valid host ([`fb63b42`](https://github.com/internetdata/sdk-java/commit/fb63b425d7f980c12ce7993ed278e3e1b2e54c19))
 - Read the domains an organization's IP ranges are listed under: ip_ranges.domains and a range's domain ([`1b47011`](https://github.com/internetdata/sdk-java/commit/1b47011f26893a984a407d606d268d22d4a813ec))
+- Middleware: allowBots sends the User-Agent of 7 more named crawlers ([`4df1f9a`](https://github.com/internetdata/sdk-java/commit/4df1f9a45e799345b5f7833b9a93fd9b7cd85a81))
 
 ### Fixes
 
