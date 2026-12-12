@@ -27,6 +27,7 @@ final class Crawlers {
         "builtwith",
         "censysinspect",
         "chatgpt-user",
+        "citoid/wmf",
         "claude-user",
         "claude-web",
         "cloudflare-agentreadiness",
@@ -67,6 +68,7 @@ final class Crawlers {
         "internetmeasurement",
         "jscrambler",
         "keenable-user",
+        "linkcheck by siteimprove",
         "lumar",
         "marketgoo/",
         "masscan",
@@ -97,6 +99,8 @@ final class Crawlers {
         "sansec security monitor",
         "screaming frog",
         "securityheaders",
+        "shopify-captain-hook",
+        "simpay-ipn",
         "sistrix optimizer",
         "site24x7",
         "skypeuripreview",
@@ -111,11 +115,13 @@ final class Crawlers {
         "uptime",
         "uptimia",
         "websiteops",
+        "webstatus247",
         "whatsapp",
         "wordfence central",
         "wp-compress/saas",
         "wpmu dev broken link checker",
         "wpumbrella",
+        "x-wiz-redagent",
         "y!j-bru",
         "y!j-brw",
         "y!j-dlc",
@@ -126,6 +132,7 @@ final class Crawlers {
         "yeti/",
         "zapier",
         "zendesk webhook",
-        "zgrab"
+        "zgrab",
+        "zoterotranslationserver/wmf"
     );
 }
