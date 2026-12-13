@@ -19,6 +19,8 @@ What each release changed for you, newest first. Each line is a commit's summary
 
 ### Fixes
 
+- Refuse a cache size or TTL no cache can keep where it is set ([`d825f93`](https://github.com/internetdata/sdk-java/commit/d825f93b591453b9f405d3f6d2d0210f1a1b4ba5))
+- Read a download redirect with no usable Location as a retried server error ([`ce13dd0`](https://github.com/internetdata/sdk-java/commit/ce13dd09b241a706d65c06cde948069ccaa6e197))
 - Middleware: log a spent quota (429 quota_exceeded) once a minute ([`3a6f8d7`](https://github.com/internetdata/sdk-java/commit/3a6f8d7cbb805859f97d4a9c8272751b44db21b6))
 - Lookup: a string that is no IPv6 address is refused, not answered as one ([`22dfbcf`](https://github.com/internetdata/sdk-java/commit/22dfbcf6f1a77472f2c25ab7c1d83ec6f7de248f))
 - Builder: a base URL that is no http or https URL is refused where it is set ([`ea61f41`](https://github.com/internetdata/sdk-java/commit/ea61f4126dfb4ef9215e8f79d3fddd4ec662abe4))
