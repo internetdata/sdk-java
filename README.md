@@ -336,7 +336,7 @@ ClientRegistration registration = client.oauth().register(List.of("http://127.0.
         new RegisterOptions().clientName("Your App"));
 ```
 
-Each redirect URI must be https on a public host name, or http on a loopback address, which then matches any port. Nothing is kept until a person approves the client, so an app with no client ID saved can simply register again.
+Each redirect URI must be https on a public host name, or http on a loopback address, which then matches any port. Nothing is kept until a person approves the client, so an app with no client ID saved can register again.
 
 ### Absent is not false
 
