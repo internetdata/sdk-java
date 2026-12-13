@@ -214,6 +214,36 @@ class DownloadTest {
         assertTrue(err.getMessage().contains("must not follow redirects"));
     }
 
+    /**
+     * A 302 whose {@code Location} is absent or empty is a link the call cannot read: a retried
+     * {@code SERVER_ERROR} carrying the 302, from the link and from every transfer that starts with
+     * it. Through 4.0.0 an absent one was a {@code BAD_REQUEST} sent once, and an empty one returned
+     * {@code ""} as the link.
+     */
+    @Test
+    void aRedirectWithNoUsableLocationIsARetriedServerError(@TempDir Path dir) {
+        for (Map<String, String> headers : java.util.List.of(Map.<String, String>of(),
+                Map.of("Location", ""), Map.of("Location", "   "))) {
+            String shown = headers.toString();
+            java.util.List<java.util.function.Consumer<DatabaseApi>> calls = java.util.List.of(
+                    d -> d.downloadUrl("bogon_ip_v1", DatabaseFormat.CSVGZ),
+                    d -> d.downloadBytes("bogon_ip_v1", DatabaseFormat.CSVGZ),
+                    d -> d.download("bogon_ip_v1", DatabaseFormat.CSVGZ, dir.resolve("none.csv.gz")));
+            for (java.util.function.Consumer<DatabaseApi> call : calls) {
+                StubHttpClient http = StubHttpClient.of(Map.of(
+                        "api/v2/database/download", new StubHttpClient.Route(302, "", headers)));
+
+                InternetDataException err = assertThrows(InternetDataException.class,
+                        () -> call.accept(client(http).database()), shown);
+
+                assertEquals(ErrorKind.SERVER_ERROR, err.kind(), shown);
+                assertEquals(302, err.statusCode().orElseThrow(), shown + ": the answer's status");
+                assertEquals(3, http.calls.size(), shown + ": retried");
+            }
+        }
+        assertFalse(Files.exists(dir.resolve("none.csv.gz")), "a file was written for no link");
+    }
+
     /** A granted download: the API redirects, and object storage answers the given length. */
     // Only the response HEAD of a transfer is retried. A 5xx there has written nothing, so it is as
     // transient as the API's; a body that dies part way is never fetched again, or the second copy

@@ -144,11 +144,18 @@ public final class DatabaseApi {
             } catch (ApiException e) {
                 // The generated method treats any non-2xx as a failure, so the SUCCESS case for
                 // this endpoint arrives as an exception carrying the Location header.
-                String location = e.getCode() != 302 || e.getResponseHeaders() == null
+                if (e.getCode() != 302) {
+                    throw e;
+                }
+                // A redirect with no link, or an empty one, is an answer the call cannot read, like
+                // a 2xx without its member: retried, with its status. Thrown as the generated
+                // exception it would be a BAD_REQUEST sent once, or "" handed back as the link.
+                String location = e.getResponseHeaders() == null
                         ? null
                         : e.getResponseHeaders().firstValue("Location").orElse(null);
-                if (location == null) {
-                    throw e;
+                if (location == null || location.isBlank()) {
+                    throw new InternetDataException(ErrorKind.SERVER_ERROR,
+                            "the redirect to object storage carries no Location", 302, null, null);
                 }
                 return location;
             }
