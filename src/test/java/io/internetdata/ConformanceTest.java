@@ -719,14 +719,19 @@ class ConformanceTest {
      */
     @Test
     void anIpRangesAnswerWithoutDomainsReadsThemAbsentNotEmpty() throws IOException {
+        ObjectNode ungrouped = (ObjectNode) MAPPER.readTree(whole("domain/example.com"));
+        ObjectNode ungroupedRanges = (ObjectNode) ungrouped.get("ip_ranges");
+        ungroupedRanges.remove("domains");
+        ungroupedRanges.get("ranges").forEach(range -> ((ObjectNode) range).remove("domain"));
         StubHttpClient http = StubHttpClient.of(Map.of(
-                "domain/example.com", StubHttpClient.Route.ok(whole("domain/example.com")),
+                "domain/example.com", StubHttpClient.Route.ok(ungrouped.toString()),
                 "domain/example.net", StubHttpClient.Route.ok(domainWithIpRanges(r -> r.putNull("domains"))),
                 "domain/example.org", StubHttpClient.Route.ok(domainWithIpRanges(r -> r.putArray("domains")))));
         try (InternetData client = clientOn(http).build()) {
             DomainIpRanges without = client.lookupDomain("example.com").ipRanges().orElseThrow();
             assertEquals(null, without.getDomains());
-            assertEquals(Arrays.asList((String) null), without.getRanges().stream().map(DomainIpRange::getDomain).toList());
+            assertEquals(Arrays.asList((String) null, null),
+                    without.getRanges().stream().map(DomainIpRange::getDomain).toList());
             assertEquals(null, client.lookupDomain("example.net").ipRanges().orElseThrow().getDomains());
             assertEquals(List.of(), client.lookupDomain("example.org").ipRanges().orElseThrow().getDomains());
         }
