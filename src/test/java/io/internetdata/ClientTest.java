@@ -138,6 +138,38 @@ class ClientTest {
     }
 
     /**
+     * A cache no answer can live in is refused where it is SET, not built.
+     *
+     * <p>Through 4.0.0 a TTL of zero, a negative one or one nanosecond built a client that cached
+     * nothing, and a size of zero the same, while a negative size threw Caffeine's own
+     * {@code IllegalArgumentException} out of {@code build()}. The boundary is asserted on both
+     * sides: a TTL of 999,999 ns is refused and one millisecond kept, a size of 0 refused and 1 kept.
+     */
+    @Test
+    void aCacheSizeOrTtlNoCacheCanKeepIsRefusedWhereItIsSet() {
+        StubHttpClient http = StubHttpClient.of(Map.of());
+
+        for (long refused : new long[] {0, -1, Long.MIN_VALUE}) {
+            IllegalArgumentException err = assertThrows(IllegalArgumentException.class,
+                    () -> InternetData.builder().httpClient(http).cacheSize(refused),
+                    "a cacheSize of " + refused + " was accepted by the builder");
+            assertTrue(err.getMessage().contains("cacheSize"), err.getMessage());
+        }
+        for (Duration refused : new Duration[] {Duration.ZERO, Duration.ofNanos(-1), Duration.ofMillis(-1),
+                Duration.ofNanos(1), Duration.ofNanos(999_999), ChronoUnit.FOREVER.getDuration().negated()}) {
+            IllegalArgumentException err = assertThrows(IllegalArgumentException.class,
+                    () -> InternetData.builder().httpClient(http).cacheTtl(refused),
+                    "a cacheTtl of " + refused + " was accepted by the builder");
+            assertTrue(err.getMessage().contains("cacheTtl"), err.getMessage());
+        }
+        assertThrows(NullPointerException.class, () -> InternetData.builder().cacheTtl(null));
+        assertDoesNotThrow(() -> InternetData.builder().httpClient(http).cacheSize(1)
+                .cacheTtl(Duration.ofMillis(1)).build().close());
+        assertDoesNotThrow(() -> InternetData.builder().httpClient(http).cacheSize(Long.MAX_VALUE)
+                .cacheTtl(Duration.ofDays(30)).build().close());
+    }
+
+    /**
      * A timeout no attempt can meet is refused where it is SET, not on every call.
      *
      * <p>Before 2.0.2 each of these built a client whose every call then threw: a raw

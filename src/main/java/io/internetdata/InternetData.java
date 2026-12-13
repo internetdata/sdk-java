@@ -69,6 +69,10 @@ public final class InternetData implements AutoCloseable {
     // The longest a cached answer whose cap_reached is true is kept.
     static final Duration REDUCED_LIFE = Duration.ofSeconds(60);
 
+    // The shortest TTL a cache is built with: a millisecond, below which an answer is gone before a
+    // repeat can ask for it.
+    private static final Duration MIN_CACHE_TTL = Duration.ofMillis(1);
+
     // The OAuth server's host is the API's apex: `api.` dropped and `api-<env>.` becoming `<env>.`.
     private static final Pattern API_HOST = Pattern.compile("(?i)(https?://)api(?:-([^./:@]+))?\\.(.+)");
 
@@ -936,8 +940,16 @@ public final class InternetData implements AutoCloseable {
             return this;
         }
 
-        /** Maximum number of addresses held. Default 10000. */
+        /**
+         * Maximum number of addresses held. Default 10000.
+         *
+         * @throws IllegalArgumentException for a size below 1. A cache that holds nothing is turned
+         *     off with {@link #cacheEnabled}, and a negative size is no size at all.
+         */
         public Builder cacheSize(long cacheSize) {
+            if (cacheSize < 1) {
+                throw new IllegalArgumentException("cacheSize must be at least 1");
+            }
             this.cacheSize = cacheSize;
             return this;
         }
@@ -946,9 +958,17 @@ public final class InternetData implements AutoCloseable {
          * How long an answer stays fresh. Default 1 hour. An answer whose {@code cap_reached} is
          * true (none is today) is kept a minute at most, or this long when it is shorter. Each
          * lookup that finds it cached raises again.
+         *
+         * @throws IllegalArgumentException for a TTL under one millisecond, zero and a negative
+         *     duration included: an answer that old is gone before a repeat can ask for it, so the
+         *     client would cache nothing. Turn the cache off with {@link #cacheEnabled} instead.
          */
         public Builder cacheTtl(Duration cacheTtl) {
-            this.cacheTtl = Objects.requireNonNull(cacheTtl, "cacheTtl");
+            Objects.requireNonNull(cacheTtl, "cacheTtl");
+            if (cacheTtl.compareTo(MIN_CACHE_TTL) < 0) {
+                throw new IllegalArgumentException("cacheTtl must be at least 1 millisecond");
+            }
+            this.cacheTtl = cacheTtl;
             return this;
         }
 
