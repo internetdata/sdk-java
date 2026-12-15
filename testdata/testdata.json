@@ -256,6 +256,21 @@
         "retryable": false,
         "message": "source address not allowed for this API key"
       }
+    },
+    {
+      "name": "empty-error-falls-back-to-rc",
+      "why": "An error body whose error is empty says nothing, so the rc beside it is the message: an empty string never blanks the reason a caller reads.",
+      "status": 403,
+      "headers": {},
+      "body": {
+        "error": "",
+        "rc": "NOT_LICENSED"
+      },
+      "expect": {
+        "kind": "forbidden",
+        "retryable": false,
+        "message": "NOT_LICENSED"
+      }
     }
   ],
   "standings": [
@@ -15183,7 +15198,7 @@
       "status": 429,
       "headers": {},
       "body": {
-        "error": "this organization's quota is used until it resets; the Data plan answers on, with every field: https://app.internetdata.io/billing/plan"
+        "error": "this organization's quota is used until it resets; a paid plan answers on: https://app.internetdata.io/billing/plan"
       },
       "condition": {
         "is_vpn": true
