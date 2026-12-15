@@ -315,7 +315,7 @@ public final class Result {
         return Optional.ofNullable(raw.getMobproxy());
     }
 
-    /** Detail for {@link #isIspproxy()}: empty when it is false. On a paid plan. */
+    /** Detail for {@link #isIspproxy()}: empty when it is false. On a paid plan that includes it. */
     public Optional<IspproxyDetail> ispproxy() {
         return Optional.ofNullable(raw.getIspproxy());
     }
@@ -388,8 +388,8 @@ public final class Result {
     }
 
     /**
-     * The organization the address is assigned to. On a paid plan; empty for an answer without
-     * it.
+     * The organization the address is assigned to. On a paid plan that includes it; empty for an
+     * answer without it.
      */
     public Optional<Company> company() {
         return Optional.ofNullable(raw.getCompany());
@@ -401,7 +401,8 @@ public final class Result {
     }
 
     /**
-     * Where to report abuse from the address. On a paid plan; empty for an answer without it.
+     * Where to report abuse from the address. On a paid plan that includes it; empty for an answer
+     * without it.
      */
     public Optional<AbuseContact> abuse() {
         return Optional.ofNullable(raw.getAbuse());
@@ -415,7 +416,10 @@ public final class Result {
         return Optional.ofNullable(raw.getRwhois());
     }
 
-    /** How many registered domains resolve to the address, and the 10 most popular. On a paid plan. */
+    /**
+     * How many registered domains resolve to the address, and the 10 most popular. On a paid plan that
+     * includes it.
+     */
     public Optional<ReverseIp> reverseIp() {
         return Optional.ofNullable(raw.getReverseIp());
     }

@@ -78,13 +78,16 @@ public final class DomainResult {
 
     /**
      * The network announcing each address in {@code dns.a} and then {@code dns.aaaa}, empty where it
-     * resolves to none. On a paid plan.
+     * resolves to none. On a paid plan that includes it.
      */
     public Optional<List<DomainHost>> hosting() {
         return Optional.ofNullable(raw.getHosting());
     }
 
-    /** The other registered domains on its first IPv4 address, how many and the 10 most popular. On a paid plan. */
+    /**
+     * The other registered domains on its first IPv4 address, how many and the 10 most popular. On a paid
+     * plan that includes it.
+     */
     public Optional<DomainReverseIp> reverseIp() {
         return Optional.ofNullable(raw.getReverseIp());
     }
@@ -100,19 +103,25 @@ public final class DomainResult {
         return Optional.ofNullable(raw.getCohostedDomains());
     }
 
-    /** The other registered domains naming it their nameserver, how many and the 10 most popular. On a paid plan. */
+    /**
+     * The other registered domains naming it their nameserver, how many and the 10 most popular. On a
+     * paid plan that includes it.
+     */
     public Optional<DomainReverseNs> reverseNs() {
         return Optional.ofNullable(raw.getReverseNs());
     }
 
-    /** The other registered domains naming it their mail server, how many and the 10 most popular. On a paid plan. */
+    /**
+     * The other registered domains naming it their mail server, how many and the 10 most popular. On a
+     * paid plan that includes it.
+     */
     public Optional<DomainReverseMx> reverseMx() {
         return Optional.ofNullable(raw.getReverseMx());
     }
 
     /**
      * The company IP Company names by the domain, else by its registrable domain, each field an empty
-     * string where it names none. On a paid plan.
+     * string where it names none. On a paid plan that includes it.
      */
     public Optional<DomainCompany> company() {
         return Optional.ofNullable(raw.getCompany());
@@ -121,7 +130,7 @@ public final class DomainResult {
     /**
      * The IP ranges of the organization behind the domain. {@code getDomains()} holds each of its
      * domains they are listed under, and a range's {@code getDomain()} the one it is listed under;
-     * each is null when the answer does not carry it. On a paid plan.
+     * each is null when the answer does not carry it. On a paid plan that includes it.
      */
     public Optional<DomainIpRanges> ipRanges() {
         return Optional.ofNullable(raw.getIpRanges());
@@ -132,17 +141,26 @@ public final class DomainResult {
         return Optional.ofNullable(raw.getDisposable());
     }
 
-    /** What the crawl last read of its home page: its title, description and the hosts it links to. On a paid plan. */
+    /**
+     * What the crawl last read of its home page: its title, description and the hosts it links to. On a
+     * paid plan that includes it.
+     */
     public Optional<DomainWeb> web() {
         return Optional.ofNullable(raw.getWeb());
     }
 
-    /** The registered domains whose home page redirects to it, how many and the 10 most popular. On a paid plan. */
+    /**
+     * The registered domains whose home page redirects to it, how many and the 10 most popular. On a
+     * paid plan that includes it.
+     */
     public Optional<DomainRedirects> redirects() {
         return Optional.ofNullable(raw.getRedirects());
     }
 
-    /** The registered domains whose home page links to it, how many and the 10 most popular. On a paid plan. */
+    /**
+     * The registered domains whose home page links to it, how many and the 10 most popular. On a paid
+     * plan that includes it.
+     */
     public Optional<DomainBacklinks> backlinks() {
         return Optional.ofNullable(raw.getBacklinks());
     }

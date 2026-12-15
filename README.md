@@ -25,7 +25,7 @@ Requires Java 17 or newer. HTTP is the JDK's own `java.net.http.HttpClient`, so 
 
 ## Usage
 
-**Start with a free API key**, no card needed: create one in the [console](https://app.internetdata.io) and pass it in. A free key answers the basics on its organization's quota: the Tor, relay and anycast flags, the hostname, `location` to the country and `asn` without its `type`, an AS's registry row, and a domain's registration and record-type flags. Past the quota, each lookup raises `QUOTA_EXCEEDED` until the quota resets. The Data plan answers every field, the company and its abuse contact, the VPN and proxy flags, the city, WHOIS, the services and a domain's records among them, at the volume you need ([pricing](https://internetdata.io/pricing)).
+**Start with a free API key**, no card needed: create one in the [console](https://app.internetdata.io) and pass it in. A free key answers the basics on its organization's quota: the Tor, relay and anycast flags, the hostname, `location` to the country and `asn` without its `type`, an AS's registry row, and a domain's registration and record-type flags. Past the quota, each lookup raises `QUOTA_EXCEEDED` until the quota resets. A paid plan answers more, the company and its abuse contact, the VPN and proxy flags, the city, WHOIS, the services and a domain's records among them, at the volume you need ([pricing](https://internetdata.io/pricing)).
 
 ```java
 import io.internetdata.InternetData;
@@ -41,15 +41,15 @@ System.out.println(result.asn().getName());               // who runs the announ
 
 Build the client once and keep it. It owns a connection pool, a cache and a thread pool, and it is thread safe.
 
-### Every field
+### A paid plan's fields
 
-The Data plan answers every field: `is_vpn`, the four proxy flags, `is_hosting`, `is_cdn`, the bot, carrier, satellite and service flags, the detail behind each flag (`bot` names whose bot uses the address), the city and coordinates, the company and its abuse contact, whois and more.
+A paid plan answers more: `is_vpn`, the four proxy flags, `is_hosting`, `is_cdn`, the bot, carrier, satellite and service flags, the detail behind each flag (`bot` names whose bot uses the address), the city and coordinates, the company and its abuse contact, whois and more, each on a plan that includes it.
 
 ```java
 Result result = client.lookup("146.70.116.130");
-System.out.println(result.isVpn());                       // Optional[true], on the Data plan
-System.out.println(result.vpn().get().getProvider());     // the VPN service, on the Data plan
-System.out.println(result.location().getCity());          // null on any other plan
+System.out.println(result.isVpn());                       // Optional[true], on a paid plan
+System.out.println(result.vpn().get().getProvider());     // the VPN service, on a paid plan
+System.out.println(result.location().getCity());          // null on a plan that does not include it
 ```
 
 ### AS numbers and domains
@@ -57,11 +57,11 @@ System.out.println(result.location().getCity());          // null on any other p
 ```java
 AsnResult asn = client.lookupAsn(9009);
 System.out.println(asn.name());                           // M247 Europe SRL
-System.out.println(asn.prefixes());                       // what it announces, on the Data plan
+System.out.println(asn.prefixes());                       // what it announces, on a paid plan
 
 DomainResult domain = client.lookupDomain("example.com");
 System.out.println(domain.isRegistered());                // true
-System.out.println(domain.dns());                         // its records, on the Data plan
+System.out.println(domain.dns());                         // its records, on a paid plan
 ```
 
 Neither is cached, and both have `CompletableFuture` variants: `lookupAsnAsync` and `lookupDomainAsync`.

@@ -97,47 +97,50 @@ public final class AsnResult {
         return Optional.ofNullable(raw.getPrefixes());
     }
 
-    /** Its rank in ASN Extended by customer cone, 1 the largest; 0 for an AS seen in no AS path. On a paid plan. */
+    /**
+     * Its rank in ASN Extended by customer cone, 1 the largest; 0 for an AS seen in no AS path. On a
+     * paid plan that includes it.
+     */
     public Optional<Integer> rank() {
         return Optional.ofNullable(raw.getRank());
     }
 
-    /** Whether it is one of the transit-free networks at the top of the hierarchy. On a paid plan. */
+    /** Whether it is one of the transit-free networks at the top of the hierarchy. On a paid plan that includes it. */
     public Optional<Boolean> tier1() {
         return Optional.ofNullable(raw.getTier1());
     }
 
-    /** How many AS numbers it gets transit from. On a paid plan. */
+    /** How many AS numbers it gets transit from. On a paid plan that includes it. */
     public Optional<Integer> numUpstreams() {
         return Optional.ofNullable(raw.getNumUpstreams());
     }
 
-    /** Those AS numbers, ascending, up to 20000. On a paid plan. */
+    /** Those AS numbers, ascending, up to 20000. On a paid plan that includes it. */
     public Optional<List<Integer>> upstreams() {
         return Optional.ofNullable(raw.getUpstreams());
     }
 
-    /** How many AS numbers it exchanges its own and its customers' routes with. On a paid plan. */
+    /** How many AS numbers it exchanges its own and its customers' routes with. On a paid plan that includes it. */
     public Optional<Integer> numPeers() {
         return Optional.ofNullable(raw.getNumPeers());
     }
 
-    /** Those AS numbers, ascending, up to 20000. On a paid plan. */
+    /** Those AS numbers, ascending, up to 20000. On a paid plan that includes it. */
     public Optional<List<Integer>> peers() {
         return Optional.ofNullable(raw.getPeers());
     }
 
-    /** How many AS numbers it provides transit to. On a paid plan. */
+    /** How many AS numbers it provides transit to. On a paid plan that includes it. */
     public Optional<Integer> numDownstreams() {
         return Optional.ofNullable(raw.getNumDownstreams());
     }
 
-    /** Those AS numbers, ascending, up to 20000. On a paid plan. */
+    /** Those AS numbers, ascending, up to 20000. On a paid plan that includes it. */
     public Optional<List<Integer>> downstreams() {
         return Optional.ofNullable(raw.getDownstreams());
     }
 
-    /** How many registered domains it hosts, and the 10 most popular. On a paid plan. */
+    /** How many registered domains it hosts, and the 10 most popular. On a paid plan that includes it. */
     public Optional<ReverseAsn> reverseAsn() {
         return Optional.ofNullable(raw.getReverseAsn());
     }
