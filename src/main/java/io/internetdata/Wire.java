@@ -168,6 +168,7 @@ final class Wire {
     // The two APIs behind this host answer with different envelopes: a lookup refusal is
     // `{"error": "..."}`, a database refusal `{"rc": "SOMETHING"}`, whose code says which 403 this
     // is, which the status cannot. Both are read here so a caller never has to know which one they hit.
+    // An `error` that is empty is no message, so the `rc` beside it is; one that says something wins.
     private static String messageOf(ApiException e) {
         String body = e.getResponseBody();
         if (body != null && !body.isBlank()) {
@@ -175,7 +176,7 @@ final class Wire {
                 JsonNode root = MAPPER.readTree(body);
                 for (String field : new String[] {"error", "rc"}) {
                     JsonNode value = root.get(field);
-                    if (value != null && value.isTextual()) {
+                    if (value != null && value.isTextual() && !value.asText().isEmpty()) {
                         return value.asText();
                     }
                 }
