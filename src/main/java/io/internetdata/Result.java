@@ -434,8 +434,8 @@ public final class Result {
     /**
      * The agent a user agent sent with the lookup names, what kind of client it says it is, and
      * whether this address bears it out ({@code verified}, {@code spoofed}, {@code unverifiable} or
-     * {@code not_bot}). Only on an answer with every field to a lookup that sent one with {@link
-     * LookupOptions#userAgent(String)}; empty on a bogon, which is answered locally.
+     * {@code not_bot}). Only on an answer from a paid plan that includes it, to a lookup that sent one
+     * with {@link LookupOptions#userAgent(String)}; empty on a bogon, which is answered locally.
      */
     public Optional<UserAgentVerdict> userAgent() {
         return Optional.ofNullable(raw.getUserAgent());
