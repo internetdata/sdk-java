@@ -16,6 +16,9 @@ What each release changed for you, newest first. Each line is a commit's summary
 - Nine more crawler terms, and drop an OAuth host test vector that names no valid host ([`fb63b42`](https://github.com/internetdata/sdk-java/commit/fb63b425d7f980c12ce7993ed278e3e1b2e54c19))
 - Read the domains an organization's IP ranges are listed under: ip_ranges.domains and a range's domain ([`1b47011`](https://github.com/internetdata/sdk-java/commit/1b47011f26893a984a407d606d268d22d4a813ec))
 - Middleware: allowBots sends the User-Agent of 7 more named crawlers ([`4df1f9a`](https://github.com/internetdata/sdk-java/commit/4df1f9a45e799345b5f7833b9a93fd9b7cd85a81))
+- Middleware: allowBots sends the User-Agent of 5 more named crawlers ([`dd54c7c`](https://github.com/internetdata/sdk-java/commit/dd54c7cc3b6c1ee39562c2517e667dbbd697f880))
+- Middleware: allowBots sends the User-Agent of 2 more named crawlers ([`10fef34`](https://github.com/internetdata/sdk-java/commit/10fef3473666618fafa2ad9b4e7341e8e5c8ef85))
+- Read whether an address is in IP Place: isPlace and place ([`a2fb927`](https://github.com/internetdata/sdk-java/commit/a2fb9275e23e71a35f6e93f67af5521f73a7a475))
 
 ### Fixes
 
@@ -25,6 +28,9 @@ What each release changed for you, newest first. Each line is a commit's summary
 - Lookup: a string that is no IPv6 address is refused, not answered as one ([`22dfbcf`](https://github.com/internetdata/sdk-java/commit/22dfbcf6f1a77472f2c25ab7c1d83ec6f7de248f))
 - Builder: a base URL that is no http or https URL is refused where it is set ([`ea61f41`](https://github.com/internetdata/sdk-java/commit/ea61f4126dfb4ef9215e8f79d3fddd4ec662abe4))
 - Middleware: a link-local peer with its zone is a private address, not a failed lookup ([`da88b2f`](https://github.com/internetdata/sdk-java/commit/da88b2f981a6bc6def6b6df35cfe3a080ec2f982))
+- Refuse an empty string where a number or a flag belongs ([`f031c53`](https://github.com/internetdata/sdk-java/commit/f031c530828371bfff136c955b1edf22e1e49857))
+- Word a capped answer as the organization's quota being used up ([`a8fb1e7`](https://github.com/internetdata/sdk-java/commit/a8fb1e704dc174510f928a02da51a3ee6e156198))
+- An empty error message falls back to the API's rc ([`ab796ff`](https://github.com/internetdata/sdk-java/commit/ab796ff93a14929624d0a4036451bc82047dd5be))
 
 ## 4.0.0 - 2026-12-01
 
