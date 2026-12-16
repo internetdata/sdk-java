@@ -56,7 +56,7 @@ MODELS="${MODELS}:DatabaseFormat:Standing"
 MODELS="${MODELS}:OauthMetadata:DeviceAuthorization:TokenResponse:ClientRegistration"
 # What the lookups answer, every schema they reach named, since the allowlist follows no $ref.
 MODELS="${MODELS}:LookupResponse:ClassDetail:ProxyDetail:IspproxyDetail:PubproxyDetail:CarrierDetail:SatelliteDetail"
-MODELS="${MODELS}:SshDetail:SmtpDetail:WebDetail:DnsResolverDetail:BitTorrentDetail"
+MODELS="${MODELS}:SshDetail:SmtpDetail:WebDetail:DnsResolverDetail:BitTorrentDetail:PlaceDetail"
 MODELS="${MODELS}:Location:Asn:Company:AbuseContact:Whois:Rwhois:ReverseIp:HostedDomains:BotDetail:UserAgentVerdict"
 MODELS="${MODELS}:AsnLookupResponse:AsnPrefix:ReverseAsn:AsnHostedDomains"
 MODELS="${MODELS}:DomainLookupResponse:DomainDns:DnsAddressRecord:DnsMxRecord:DnsNsRecord:DnsCnameRecord"
