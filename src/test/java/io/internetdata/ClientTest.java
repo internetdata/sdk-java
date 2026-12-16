@@ -676,7 +676,7 @@ class ClientTest {
                 assertEquals(ErrorKind.QUOTA_EXCEEDED, error.kind());
                 assertFalse(error.retryable());
                 assertEquals(Optional.of(200), error.statusCode());
-                assertEquals("this organization's lookups with every field are used up; this answer has the basics",
+                assertEquals("this organization's quota is used up; this answer has the basics",
                         error.getMessage());
                 assertEquals("45.83.91.1", error.result().ip());
                 assertEquals(Optional.of(true), error.result().capReached());

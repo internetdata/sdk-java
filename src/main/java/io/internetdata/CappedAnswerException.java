@@ -15,7 +15,7 @@ public abstract class CappedAnswerException extends InternetDataException {
 
     /** What the error says, naming no figure and no plan. */
     public static final String MESSAGE =
-            "this organization's lookups with every field are used up; this answer has the basics";
+            "this organization's quota is used up; this answer has the basics";
 
     private CappedAnswerException() {
         super(ErrorKind.QUOTA_EXCEEDED, MESSAGE, 200, null, null);
