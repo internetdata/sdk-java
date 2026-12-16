@@ -228,6 +228,9 @@ final class RequiredMembers extends BeanDeserializerModifier {
     static ObjectMapper configure(ObjectMapper mapper) {
         for (LogicalType type : List.of(LogicalType.Integer, LogicalType.Float, LogicalType.Boolean)) {
             mapper.coercionConfigFor(type).setCoercion(CoercionInputShape.String, CoercionAction.Fail);
+            // An empty string is its own shape, and Jackson reads it as null: a place's point of "" would
+            // come back as an unknown one rather than as the wrong type it is.
+            mapper.coercionConfigFor(type).setCoercion(CoercionInputShape.EmptyString, CoercionAction.Fail);
         }
         mapper.coercionConfigFor(LogicalType.Integer).setCoercion(CoercionInputShape.Float, CoercionAction.Fail);
         mapper.coercionConfigFor(LogicalType.Boolean).setCoercion(CoercionInputShape.Integer, CoercionAction.Fail);
