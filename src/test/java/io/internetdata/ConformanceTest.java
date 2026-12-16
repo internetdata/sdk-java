@@ -171,6 +171,18 @@ class ConformanceTest {
             assertEquals("10.0.0.1", r.ip());
             ObjectNode answer = bogon.get("answer").deepCopy();
             answer.put("ip", "10.0.0.1");
+            // The corpus names each flag and detail twice, in the answer and in the lists below; a
+            // member only the lists carry is the answer's too.
+            for (JsonNode flag : bogon.get("flagsFalse")) {
+                if (!answer.has(flag.asText())) {
+                    answer.put(flag.asText(), false);
+                }
+            }
+            for (JsonNode object : bogon.get("emptyObjects")) {
+                if (!answer.has(object.asText())) {
+                    answer.putObject(object.asText());
+                }
+            }
             assertEquals(READER.treeToValue(answer, LookupResponse.class), r.raw(), "the corpus's answer");
             for (JsonNode flag : bogon.get("flagsFalse")) {
                 assertEquals(Optional.of(false), member(r, flag.asText()),
@@ -1334,6 +1346,7 @@ class ConformanceTest {
                 io.internetdata.model.PubproxyDetail.class, io.internetdata.model.CarrierDetail.class, io.internetdata.model.SatelliteDetail.class,
                 io.internetdata.model.SshDetail.class, io.internetdata.model.SmtpDetail.class,
                 io.internetdata.model.DnsResolverDetail.class, io.internetdata.model.BitTorrentDetail.class,
+                io.internetdata.model.PlaceDetail.class,
                 io.internetdata.model.DisposableDetail.class, io.internetdata.model.BotDetail.class);
         Set<Class<?>> reached = new LinkedHashSet<>();
         List<Class<?>> pending = new ArrayList<>(envelopes);
@@ -1966,6 +1979,7 @@ class ConformanceTest {
             case "is_web" -> r.isWeb();
             case "is_dns_resolver" -> r.isDnsResolver();
             case "is_bittorrent" -> r.isBittorrent();
+            case "is_place" -> r.isPlace();
             case "vpn" -> r.vpn();
             case "tor" -> Optional.of(r.tor());
             case "relay" -> Optional.of(r.relay());
@@ -1984,6 +1998,7 @@ class ConformanceTest {
             case "web" -> r.web();
             case "dns_resolver" -> r.dnsResolver();
             case "bittorrent" -> r.bittorrent();
+            case "place" -> r.place();
             case "location" -> Optional.of(r.location());
             case "asn" -> Optional.of(r.asn());
             case "company" -> r.company();

@@ -12,6 +12,7 @@ import io.internetdata.model.HostedDomains;
 import io.internetdata.model.IspproxyDetail;
 import io.internetdata.model.Location;
 import io.internetdata.model.LookupResponse;
+import io.internetdata.model.PlaceDetail;
 import io.internetdata.model.ProxyDetail;
 import io.internetdata.model.PubproxyDetail;
 import io.internetdata.model.ReverseIp;
@@ -91,6 +92,7 @@ public final class Result {
                 .isWeb(false)
                 .isDnsResolver(false)
                 .isBittorrent(false)
+                .isPlace(false)
                 .vpn(new ClassDetail())
                 .tor(new ClassDetail())
                 .relay(new ClassDetail())
@@ -109,6 +111,7 @@ public final class Result {
                 .web(new ArrayList<>())
                 .dnsResolver(new DnsResolverDetail())
                 .bittorrent(new BitTorrentDetail())
+                .place(new PlaceDetail())
                 .location(new Location()
                         .continent("")
                         .continentName("")
@@ -291,6 +294,14 @@ public final class Result {
         return Optional.ofNullable(raw.getIsBittorrent());
     }
 
+    /**
+     * In IP Place: the address's range serves a place, such as an airport, a hotel or a campus. On a
+     * paid plan, empty where the answer leaves it out.
+     */
+    public Optional<Boolean> isPlace() {
+        return Optional.ofNullable(raw.getIsPlace());
+    }
+
     public Optional<ClassDetail> vpn() {
         return Optional.ofNullable(raw.getVpn());
     }
@@ -371,6 +382,15 @@ public final class Result {
 
     public Optional<BitTorrentDetail> bittorrent() {
         return Optional.ofNullable(raw.getBittorrent());
+    }
+
+    /**
+     * Detail for {@link #isPlace()}: empty when it is false. Otherwise the place's category, name,
+     * brand, city, country, IATA code and confidence, and its own latitude and longitude, each
+     * {@code null} where the API does not know the point, never 0. On a paid plan that includes it.
+     */
+    public Optional<PlaceDetail> place() {
+        return Optional.ofNullable(raw.getPlace());
     }
 
     /**

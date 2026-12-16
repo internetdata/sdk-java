@@ -43,13 +43,22 @@ Build the client once and keep it. It owns a connection pool, a cache and a thre
 
 ### A paid plan's fields
 
-A paid plan answers more: `is_vpn`, the four proxy flags, `is_hosting`, `is_cdn`, the bot, carrier, satellite and service flags, the detail behind each flag (`bot` names whose bot uses the address), the city and coordinates, the company and its abuse contact, whois and more, each on a plan that includes it.
+A paid plan answers more: `is_vpn`, the four proxy flags, `is_hosting`, `is_cdn`, the bot, carrier, satellite and service flags, `is_place`, the detail behind each flag (`bot` names whose bot uses the address, `place` which place the range serves), the city and coordinates, the company and its abuse contact, whois and more, each on a plan that includes it.
 
 ```java
 Result result = client.lookup("146.70.116.130");
 System.out.println(result.isVpn());                       // Optional[true], on a paid plan
 System.out.println(result.vpn().get().getProvider());     // the VPN service, on a paid plan
 System.out.println(result.location().getCity());          // null on a plan that does not include it
+```
+
+`isPlace()` (`is_place`) says on a paid plan whether the address's range serves a place, such as an airport, a hotel or a campus, and `place()` (`place`) names it on a paid plan that includes it: `getCategory()`, `getName()`, `getBrand()`, `getCity()`, `getCountry()`, `getIata()` and `getConfidence()`, and the place's own `getLatitude()` and `getLongitude()`, which are `null` where the API does not know them, never 0.
+
+```java
+Result result = client.lookup("37.218.227.5");
+System.out.println(result.isPlace());                             // Optional[true], on a paid plan
+System.out.println(result.place().get().getName());               // the place's name, on a paid plan that includes it
+System.out.println(result.place().get().getLatitude());           // a Double, or null where the place's point is not known
 ```
 
 ### AS numbers and domains
@@ -340,7 +349,7 @@ Each redirect URI must be https on a public host name, or http on a loopback add
 
 ### Absent is not false
 
-The basics leave out `isVpn()`, the four proxy flags, `isHosting()` and `isCdn()`, the bot, carrier, satellite and service flags, the detail behind every flag but Tor's and relay's, the company, the abuse contact, whois and `hostedDomains()`, and inside `location()` the city, region and coordinates. From 4.0.0 every member a plan may leave out is an `Optional` (`isBot()`, `isCarrier()`, `isSatellite()`, `isSsh()`, `isSmtp()`, `isWeb()`, `isDnsResolver()`, `isBittorrent()`, `company()` and `abuse()` included, which read a plain `false` or an empty object before), where empty means "not in your plan" rather than "checked, and no", and one inside `location()`, `asn()`, `company()` or `abuse()` (`asn().getType()` too) is null. `capReached()` is `false` on every answer: a key past its organization's quota, or a paid key's overage cap, is refused with a `429` rather than answered, and the member stays for the clients that read it ([below](#a-capped-answer-raises)).
+The basics leave out `isVpn()`, the four proxy flags, `isHosting()` and `isCdn()`, the bot, carrier, satellite, service and place flags, the detail behind every flag but Tor's and relay's, the company, the abuse contact, whois and `hostedDomains()`, and inside `location()` the city, region and coordinates. From 4.0.0 every member a plan may leave out is an `Optional` (`isBot()`, `isCarrier()`, `isSatellite()`, `isSsh()`, `isSmtp()`, `isWeb()`, `isDnsResolver()`, `isBittorrent()`, `company()` and `abuse()` included, which read a plain `false` or an empty object before), where empty means "not in your plan" rather than "checked, and no", and one inside `location()`, `asn()`, `company()` or `abuse()` (`asn().getType()` too) is null. `capReached()` is `false` on every answer: a key past its organization's quota, or a paid key's overage cap, is refused with a `429` rather than answered, and the member stays for the clients that read it ([below](#a-capped-answer-raises)).
 
 ```java
 result.isVpn().orElse(false);         // when you only want the flag
