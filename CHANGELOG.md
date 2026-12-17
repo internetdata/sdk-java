@@ -32,6 +32,7 @@ What each release changed for you, newest first. Each line is a commit's summary
 - Refuse an empty string where a number or a flag belongs ([`f031c53`](https://github.com/internetdata/sdk-java/commit/f031c530828371bfff136c955b1edf22e1e49857))
 - Word a capped answer as the organization's quota being used up ([`a8fb1e7`](https://github.com/internetdata/sdk-java/commit/a8fb1e704dc174510f928a02da51a3ee6e156198))
 - An empty error message falls back to the API's rc ([`ab796ff`](https://github.com/internetdata/sdk-java/commit/ab796ff93a14929624d0a4036451bc82047dd5be))
+- Refuse an answer with anything after it but whitespace ([`403eb99`](https://github.com/internetdata/sdk-java/commit/403eb9916026aab710f61a887c9d23a9a3c734af))
 
 ## 4.0.0 - 2026-12-01
 
