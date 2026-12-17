@@ -504,6 +504,29 @@ class ConformanceTest {
         }));
     }
 
+    /**
+     * A whole answer with anything after it but whitespace is no answer either: Jackson read the
+     * first value and stopped, so an answer followed by {@code x} came back as that answer.
+     */
+    @Test
+    void anAnswerWithAnythingAfterItIsARetriedServerError() throws Exception {
+        for (String path : PATHS) {
+            for (String tail : List.of("x", "{}", "]")) {
+                String label = path + " followed by '" + tail + "'";
+                StubHttpClient http = StubHttpClient.of(Map.of(path, StubHttpClient.Route.ok(whole(path) + tail)));
+                InternetData client = clientOn(http).retries(1).build();
+                InternetDataException err = assertThrows(InternetDataException.class, () -> call(client, path),
+                        label);
+                assertEquals(ErrorKind.SERVER_ERROR, err.kind(), label);
+                assertEquals(200, err.statusCode().orElseThrow(), label);
+                assertEquals(2, http.calls.size(), label + ": retried");
+            }
+            StubHttpClient http = StubHttpClient.of(Map.of(path, StubHttpClient.Route.ok(whole(path) + " \r\n")));
+            call(clientOn(http).retries(1).build(), path);
+            assertEquals(1, http.calls.size(), path + " followed by whitespace is the answer");
+        }
+    }
+
     private static final Map<String, String> WHOLE = Map.of(
             "api/v2/database/list", "{\"databases\": [{\"base\": \"bogon_ip\", \"name\": \"Bogon IP\","
                     + " \"summary\": \"non-routable space\", \"standing\": \"licensed\", \"open\": true,"
