@@ -171,18 +171,6 @@ class ConformanceTest {
             assertEquals("10.0.0.1", r.ip());
             ObjectNode answer = bogon.get("answer").deepCopy();
             answer.put("ip", "10.0.0.1");
-            // The corpus names each flag and detail twice, in the answer and in the lists below; a
-            // member only the lists carry is the answer's too.
-            for (JsonNode flag : bogon.get("flagsFalse")) {
-                if (!answer.has(flag.asText())) {
-                    answer.put(flag.asText(), false);
-                }
-            }
-            for (JsonNode object : bogon.get("emptyObjects")) {
-                if (!answer.has(object.asText())) {
-                    answer.putObject(object.asText());
-                }
-            }
             assertEquals(READER.treeToValue(answer, LookupResponse.class), r.raw(), "the corpus's answer");
             for (JsonNode flag : bogon.get("flagsFalse")) {
                 assertEquals(Optional.of(false), member(r, flag.asText()),
