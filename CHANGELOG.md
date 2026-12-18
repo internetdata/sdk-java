@@ -20,6 +20,7 @@ What each release changed for you, newest first. Each line is a commit's summary
 - Middleware: allowBots sends the User-Agent of 2 more named crawlers ([`10fef34`](https://github.com/internetdata/sdk-java/commit/10fef3473666618fafa2ad9b4e7341e8e5c8ef85))
 - Read whether an address is in IP Place: isPlace and place ([`a2fb927`](https://github.com/internetdata/sdk-java/commit/a2fb9275e23e71a35f6e93f67af5521f73a7a475))
 - Middleware: allowBots sends the User-Agent of 4 more named crawlers ([`89acc91`](https://github.com/internetdata/sdk-java/commit/89acc910be8fb7b9b596b2f9f986f19df458a152))
+- Middleware: allowBots sends the User-Agent of 2 more named crawlers, and the corpus holds seven agents that are no crawler ([`f3fd5e3`](https://github.com/internetdata/sdk-java/commit/f3fd5e3b2937c7d8902471c3556bc912fab32067))
 
 ### Fixes
 
