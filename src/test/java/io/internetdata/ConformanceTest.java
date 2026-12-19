@@ -634,6 +634,26 @@ class ConformanceTest {
         }
     }
 
+    /**
+     * A prefix whose other origins include a private-use AS above 2^31 - 1 (4294836469, a paid
+     * answer's): 32-bit items failed the whole AS lookup, and each now reads as a {@code Long}.
+     */
+    @Test
+    void aPrefixListingAnAsAbove2To31InItsOtherOriginsIsRead() throws IOException {
+        ObjectMapper mapper = new ObjectMapper();
+        ObjectNode asn = (ObjectNode) mapper.readTree(whole("asn/9009"));
+        ((ObjectNode) asn.get("prefixes").get(0)).putArray("other_origins").add(4294836469L);
+        StubHttpClient http = StubHttpClient.of(Map.of("asn/9009",
+                StubHttpClient.Route.ok(mapper.writeValueAsString(asn))));
+        try (InternetData client = clientOn(http).retries(0).build()) {
+            AsnResult a = client.lookupAsn(9009);
+            Object origin = a.prefixes().orElseThrow().get(0).getOtherOrigins().get(0);
+            assertEquals(Long.valueOf(4294836469L), origin);
+            assertEquals(1, a.prefixes().orElseThrow().get(0).getOtherOrigins().size());
+            assertEquals(List.of(), a.prefixes().orElseThrow().get(1).getOtherOrigins());
+        }
+    }
+
     /** A bogon is answered locally with nobody to host anything: both members, 0 and no domains. */
     @Test
     @SuppressWarnings("deprecation")
