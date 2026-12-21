@@ -73,11 +73,14 @@ public final class Condition {
     }
 
     /**
-     * Refuse a condition that constrains nothing.
+     * Refuse a condition that constrains nothing, or holds a {@link Bound} with a NaN limit.
      *
      * <p>Ignoring {@code false} means {@code {"is_vpn": false}} and an empty map have no terms left
      * to satisfy, so they would match every answer and block all traffic. Nobody writes that on
      * purpose, and failing when the middleware is built beats discovering it in production.
+     *
+     * <p>Every comparison with NaN is false, so a NaN limit made a bound hold for every answer
+     * carrying the member, or for none. The refusal names the member's path.
      */
     public static void validate(List<Map<String, Object>> conditions) {
         if (conditions == null) {
@@ -89,6 +92,27 @@ public final class Condition {
                         "internetdata: block condition " + one + " constrains nothing, which would "
                                 + "block every request; a member set to false or null is ignored, "
                                 + "so state the positive signals you act on");
+            }
+            refuseNaNBounds(one, "");
+        }
+    }
+
+    private static void refuseNaNBounds(Object condition, String path) {
+        if (condition instanceof Bound bound) {
+            String side = bound.nanSide();
+            if (side != null) {
+                throw new IllegalArgumentException(
+                        "internetdata: block condition " + path + " has a bound whose " + side
+                                + " limit is NaN, which no answer can be compared with");
+            }
+        } else if (condition instanceof Map<?, ?> map) {
+            for (Map.Entry<?, ?> entry : map.entrySet()) {
+                refuseNaNBounds(entry.getValue(), path.isEmpty() ? String.valueOf(entry.getKey())
+                        : path + "." + entry.getKey());
+            }
+        } else if (condition instanceof Collection<?> anyOf) {
+            for (Object entry : anyOf) {
+                refuseNaNBounds(entry, path);
             }
         }
     }

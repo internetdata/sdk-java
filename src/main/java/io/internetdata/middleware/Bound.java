@@ -2,7 +2,8 @@ package io.internetdata.middleware;
 
 /**
  * A bound on a numeric member. Every side set must hold, so two of them are a range:
- * {@code Bound.gte(5).lt(100)}.
+ * {@code Bound.gte(5).lt(100)}. A NaN limit is refused with an {@link IllegalArgumentException}
+ * when the middleware is built.
  */
 public final class Bound {
     private final Double gte;
@@ -55,6 +56,21 @@ public final class Bound {
     /** Narrows this bound. */
     public Bound andLt(double value) {
         return new Bound(gte, gt, lte, value);
+    }
+
+    // Every comparison with NaN is false, so a NaN gte, gt or lte held for every answer carrying the
+    // member, and a NaN lt for none.
+    String nanSide() {
+        if (gte != null && gte.isNaN()) {
+            return "gte";
+        }
+        if (gt != null && gt.isNaN()) {
+            return "gt";
+        }
+        if (lte != null && lte.isNaN()) {
+            return "lte";
+        }
+        return lt != null && lt.isNaN() ? "lt" : null;
     }
 
     boolean matches(Object got) {
