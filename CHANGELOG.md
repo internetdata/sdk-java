@@ -39,6 +39,7 @@ What each release changed for you, newest first. Each line is a commit's summary
 - Refuse an answer with anything after it but whitespace ([`403eb99`](https://github.com/internetdata/sdk-java/commit/403eb9916026aab710f61a887c9d23a9a3c734af))
 - Read an AS number above 2^31 in a prefix's other_origins ([`7fc92bf`](https://github.com/internetdata/sdk-java/commit/7fc92bf98790845f30f0ba69c721ec6b70f287d7))
 - Raise Jackson to 2.23.1 ([`d9cff45`](https://github.com/internetdata/sdk-java/commit/d9cff4599a9cc3a88a16a089dd38758bf8dff91e))
+- Middleware: a bound with a NaN limit is refused when the middleware is built ([`e776ce2`](https://github.com/internetdata/sdk-java/commit/e776ce29df7edf3d6cc6cbe4cc51a56460be82eb))
 
 ## 4.0.0 - 2026-12-01
 
