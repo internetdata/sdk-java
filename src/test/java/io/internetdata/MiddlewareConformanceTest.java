@@ -231,6 +231,65 @@ class MiddlewareConformanceTest {
         }
     }
 
+    // A bound written as a plain map reads as a nested condition on a member named gte under a number,
+    // which no answer holds: it built, never blocked and warned nothing.
+    @Test
+    void aBoundWrittenAsAPlainMapIsRefusedWhenTheMiddlewareIsBuilt() throws IOException {
+        ObjectNode body = (ObjectNode) answer("free-answer").deepCopy();
+        body.put("ip", "8.8.8.8");
+        try (InternetData client = serving(body)) {
+            for (Map<String, Object> written : List.<Map<String, Object>>of(Map.of("gte", 5), Map.of("gt", 5),
+                    Map.of("lte", 5), Map.of("lt", 5), Map.of("gte", 1, "lt", 100))) {
+                IllegalArgumentException refused = assertThrows(IllegalArgumentException.class,
+                        () -> new Core<>(new Options<String>().client(client)
+                                .blockCondition(Map.of("asn", Map.of("asn", written))),
+                                request -> "8.8.8.8"), written.toString());
+                assertTrue(refused.getMessage().contains("asn.asn"), refused.getMessage());
+                assertTrue(refused.getMessage().contains("Bound.gte"), refused.getMessage());
+            }
+
+            // One alternative of an any-of, in a second condition of the list, is walked too.
+            List<Map<String, Object>> inAnyOf = List.of(Map.of("is_vpn", true),
+                    Map.of("web", Map.of("port", List.of(80, Map.of("gte", 8000)))));
+            IllegalArgumentException refused = assertThrows(IllegalArgumentException.class,
+                    () -> new Core<>(new Options<String>().client(client).blockCondition(inAnyOf),
+                            request -> "8.8.8.8"));
+            assertTrue(refused.getMessage().contains("web.port"), refused.getMessage());
+
+            // The Bound the message points at matches what the map never did.
+            Core<String> core = new Core<>(new Options<String>().client(client)
+                    .blockCondition(Map.of("asn", Map.of("asn", Bound.gte(5)))), request -> "8.8.8.8");
+            assertTrue(core.evaluate("request").isBlocked());
+        }
+    }
+
+    // A number, a string or a flag holds no members, so a nested condition inside one can never match:
+    // its terms are reported by their paths, as a member the plan does not serve is.
+    @Test
+    void aNestedConditionInsideAScalarMemberIsReportedByItsPath() throws IOException {
+        ObjectNode body = (ObjectNode) answer("paid-full-shape").deepCopy();
+        body.put("ip", "8.8.8.8");
+        Map<String, Map<String, Object>> nested = Map.of(
+                "asn.asn.foo", Map.of("asn", Map.of("asn", Map.of("foo", 5))),
+                "ip.foo", Map.of("ip", Map.of("foo", "x")),
+                "is_vpn.provider", Map.of("is_vpn", Map.of("provider", "nordvpn")));
+        try (InternetData client = serving(body)) {
+            for (Map.Entry<String, Map<String, Object>> condition : nested.entrySet()) {
+                List<String> warnings = new ArrayList<>();
+                Core<String> core = new Core<>(new Options<String>().client(client)
+                        .blockCondition(condition.getValue()).onWarn(warnings::add), request -> "8.8.8.8");
+                assertFalse(core.evaluate("request").isBlocked(), condition.getKey());
+                assertEquals(1, warnings.size(), condition.getKey() + " " + warnings);
+                assertTrue(warnings.get(0).contains("names " + condition.getKey() + ","), warnings.get(0));
+
+                Core<String> throwing = new Core<>(new Options<String>().client(client)
+                        .blockCondition(condition.getValue())
+                        .onMissingField(Options.OnMissingField.THROW), request -> "8.8.8.8");
+                assertThrows(IllegalStateException.class, () -> throwing.evaluate("request"), condition.getKey());
+            }
+        }
+    }
+
     private static JsonNode answer(String name) {
         for (JsonNode c : lookup) {
             if (name.equals(c.get("name").asText())) {

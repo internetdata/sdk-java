@@ -62,7 +62,8 @@ public final class Core<R> {
      * @param userAgentOf the request's {@code User-Agent} header, null when absent, which {@link
      *     Options#allowBots} sends with a lookup when it names a crawler.
      * @throws IllegalArgumentException when {@code allowBots} is on and {@code userAgentOf} is null,
-     *     or a block condition constrains nothing or holds a {@link Bound} with a NaN limit.
+     *     or a block condition constrains nothing, holds a {@link Bound} with a NaN limit or writes a
+     *     bound as a plain map.
      */
     public Core(Options<R> options, Function<R, String> defaultIpSelector, Function<R, String> userAgentOf) {
         this(options, defaultIpSelector, userAgentOf, System::nanoTime);

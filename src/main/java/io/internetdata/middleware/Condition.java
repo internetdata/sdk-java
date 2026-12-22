@@ -4,6 +4,7 @@ import io.internetdata.Result;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -54,7 +55,8 @@ public final class Condition {
      * can never match and the block would silently never fire. An empty object is a real answer,
      * meaning the flag above it is false, so nothing inside one is reported: {@code vpn} present but
      * {@code {}} is not a plan gap. A populated object carries every member the plan includes, so a
-     * member missing there is one.
+     * member missing there is one. A number, a string or a flag holds no members, so a nested
+     * condition inside one can never match, and each of its terms is reported by its path too.
      *
      * <p>A bogon's answer reports nothing missing: it is synthesized in the widest shape, so every
      * member is present but a user agent's verdict, which the API answers for a bogon and the client
@@ -73,14 +75,17 @@ public final class Condition {
     }
 
     /**
-     * Refuse a condition that constrains nothing, or holds a {@link Bound} with a NaN limit.
+     * Refuse a condition that constrains nothing, holds a {@link Bound} with a NaN limit, or writes a
+     * bound as a plain map.
      *
      * <p>Ignoring {@code false} means {@code {"is_vpn": false}} and an empty map have no terms left
      * to satisfy, so they would match every answer and block all traffic. Nobody writes that on
      * purpose, and failing when the middleware is built beats discovering it in production.
      *
      * <p>Every comparison with NaN is false, so a NaN limit made a bound hold for every answer
-     * carrying the member, or for none. The refusal names the member's path.
+     * carrying the member, or for none. A map such as {@code {"gte": 5}} reads as a nested condition
+     * on a member named {@code gte}, which no answer holds, so it never matched: write it as {@code
+     * Bound.gte(5)}. Both refusals name the member's path.
      */
     public static void validate(List<Map<String, Object>> conditions) {
         if (conditions == null) {
@@ -93,11 +98,11 @@ public final class Condition {
                                 + "block every request; a member set to false or null is ignored, "
                                 + "so state the positive signals you act on");
             }
-            refuseNaNBounds(one, "");
+            refuseUnusableBounds(one, "");
         }
     }
 
-    private static void refuseNaNBounds(Object condition, String path) {
+    private static void refuseUnusableBounds(Object condition, String path) {
         if (condition instanceof Bound bound) {
             String side = bound.nanSide();
             if (side != null) {
@@ -106,15 +111,28 @@ public final class Condition {
                                 + " limit is NaN, which no answer can be compared with");
             }
         } else if (condition instanceof Map<?, ?> map) {
+            // The condition itself is at no path, and its keys are members rather than a bound.
+            if (!path.isEmpty() && isPlainBound(map)) {
+                throw new IllegalArgumentException(
+                        "internetdata: block condition " + path + " has a bound written as a plain map, "
+                                + map + ", which no answer can match; build it with Bound, as in "
+                                + "Bound.gte(5)");
+            }
             for (Map.Entry<?, ?> entry : map.entrySet()) {
-                refuseNaNBounds(entry.getValue(), path.isEmpty() ? String.valueOf(entry.getKey())
+                refuseUnusableBounds(entry.getValue(), path.isEmpty() ? String.valueOf(entry.getKey())
                         : path + "." + entry.getKey());
             }
         } else if (condition instanceof Collection<?> anyOf) {
             for (Object entry : anyOf) {
-                refuseNaNBounds(entry, path);
+                refuseUnusableBounds(entry, path);
             }
         }
+    }
+
+    // A map of nothing but bound operators names no member any answer holds.
+    private static boolean isPlainBound(Map<?, ?> map) {
+        return !map.isEmpty() && map.keySet().stream()
+                .allMatch(key -> key instanceof String operator && BOUND_KEYS.contains(operator));
     }
 
     /** How many leaf constraints a condition actually carries. */
@@ -157,11 +175,16 @@ public final class Condition {
                 continue;
             }
             Object got = served.get(entry.getKey());
-            if (want instanceof Map<?, ?> nested && got instanceof Map<?, ?> object && !isEmpty(object)) {
-                @SuppressWarnings("unchecked")
-                Map<String, Object> typed = (Map<String, Object>) nested;
-                collectMissing(typed, object, path + ".", missing);
+            // A served list is never missing, and an object served empty is a real answer.
+            if (!(want instanceof Map<?, ?> nested) || got instanceof List<?>
+                    || got instanceof Map<?, ?> blank && isEmpty(blank)) {
+                continue;
             }
+            @SuppressWarnings("unchecked")
+            Map<String, Object> typed = (Map<String, Object>) nested;
+            // A number, a string or a flag holds no members, so every term inside one is missing.
+            Map<?, ?> members = got instanceof Map<?, ?> object ? object : Collections.emptyMap();
+            collectMissing(typed, members, path + ".", missing);
         }
     }
 
