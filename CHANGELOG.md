@@ -24,6 +24,7 @@ What each release changed for you, newest first. Each line is a commit's summary
 - Middleware: allowBots sends the User-Agent of 7 more named crawlers ([`db1d88e`](https://github.com/internetdata/sdk-java/commit/db1d88e241648d0da01fc8e057c2b2cf8b2b7338))
 - Middleware: allowBots sends the User-Agent of 6 more named crawlers ([`292fa4e`](https://github.com/internetdata/sdk-java/commit/292fa4e0274095093639a8060a83b1f4b9e10da4))
 - Middleware: allowBots sends the User-Agent of 6 more named crawlers ([`1b241aa`](https://github.com/internetdata/sdk-java/commit/1b241aa567a58eaa8d3cfa91ce5aa9240a774fb6))
+- Middleware: allowBots sends the User-Agent of Klaviyo's crawler ([`1d4e8f2`](https://github.com/internetdata/sdk-java/commit/1d4e8f2af53548560b641bb92043ec5d9ca3d2f8))
 
 ### Fixes
 
@@ -40,6 +41,7 @@ What each release changed for you, newest first. Each line is a commit's summary
 - Read an AS number above 2^31 in a prefix's other_origins ([`7fc92bf`](https://github.com/internetdata/sdk-java/commit/7fc92bf98790845f30f0ba69c721ec6b70f287d7))
 - Raise Jackson to 2.23.1 ([`d9cff45`](https://github.com/internetdata/sdk-java/commit/d9cff4599a9cc3a88a16a089dd38758bf8dff91e))
 - Middleware: a bound with a NaN limit is refused when the middleware is built ([`e776ce2`](https://github.com/internetdata/sdk-java/commit/e776ce29df7edf3d6cc6cbe4cc51a56460be82eb))
+- Middleware: a bound written as a plain map is refused when built ([`aea32b5`](https://github.com/internetdata/sdk-java/commit/aea32b5cc33c6c89ae0d25c5be7b14e2d049d9dd))
 
 ## 4.0.0 - 2026-12-01
 
