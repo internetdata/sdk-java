@@ -9,10 +9,13 @@ import io.internetdata.middleware.Condition;
 import io.internetdata.middleware.Core;
 import io.internetdata.middleware.Lookup;
 import io.internetdata.middleware.Options;
+import io.internetdata.middleware.RequestView;
+import io.internetdata.middleware.Selectors;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
+import java.lang.reflect.Field;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -126,6 +129,65 @@ class MiddlewareConformanceTest {
             assertFalse(found.isBlocked());
             assertEquals(ErrorKind.BAD_REQUEST, found.error().orElseThrow().kind());
             assertEquals(0, http.calls.size());
+        }
+    }
+
+    // A core behind a proxy, reading the header a visitor can write, with a condition naming a member
+    // the plan does not serve, over an origin answering 8.8.8.8.
+    private static Core<String> behindAProxy(InternetData client, List<String> warnings) {
+        Selectors<String> selectors = new Selectors<>(ip -> new RequestView(name -> ip, () -> null));
+        return new Core<>(new Options<String>().client(client).ipSelector(selectors.header("X-Real-IP"))
+                .blockCondition(Map.of("is_hosting", true)).onWarn(warnings::add), request -> null);
+    }
+
+    private static StubHttpClient answeringOne() {
+        return StubHttpClient.of(Map.of("8.8.8.8", StubHttpClient.Route.ok(StubHttpClient.answer("8.8.8.8"))));
+    }
+
+    // A visitor who writes the header the selector reads can name a new private address on every
+    // request, so the warning about one is kept by its kind, not by its text.
+    @Test
+    void corpusWarnsOfANonPublicAddressOnce() {
+        JsonNode c = middleware.get("bogonWarning");
+        int expected = c.get("warnings").asInt();
+        StubHttpClient http = answeringOne();
+        List<String> warnings = new ArrayList<>();
+        try (InternetData client = InternetData.builder().httpClient(http).build()) {
+            Core<String> core = behindAProxy(client, warnings);
+            for (JsonNode ip : c.get("ips")) {
+                core.evaluate(ip.asText());
+            }
+
+            assertEquals(expected, warnings.size(), warnings.toString());
+            assertTrue(warnings.get(0).contains(c.get("ips").get(0).asText()), warnings.get(0));
+            assertEquals(List.of(), http.calls, "no lookup is sent for an address that is not public");
+
+            core.evaluate("8.8.8.8");
+
+            assertEquals(expected + 1, warnings.size(), warnings.toString());
+            assertTrue(warnings.get(expected).contains("is_hosting"), warnings.get(expected));
+        }
+    }
+
+    @Test
+    void twentyThousandPrivateAddressesAreOneWarningAndOneRememberedEntry() throws Exception {
+        List<String> warnings = new ArrayList<>();
+        try (InternetData client = InternetData.builder().httpClient(answeringOne()).build()) {
+            Core<String> core = behindAProxy(client, warnings);
+            for (int i = 0; i < 20_000; i++) {
+                core.evaluate("10." + (i >> 16) + "." + ((i >> 8) & 0xff) + "." + (i & 0xff));
+            }
+
+            assertEquals(1, warnings.size(), warnings.size() + " warnings");
+            Field record = Core.class.getDeclaredField("warned");
+            record.setAccessible(true);
+            assertEquals(1, ((Set<?>) record.get(core)).size());
+
+            // The missing member is another kind of warning, and is named once.
+            core.evaluate("8.8.8.8");
+            core.evaluate("8.8.8.8");
+            assertEquals(2, warnings.size(), warnings.toString());
+            assertTrue(warnings.get(1).contains("is_hosting"), warnings.get(1));
         }
     }
 

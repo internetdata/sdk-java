@@ -33,6 +33,8 @@ public final class Core<R> {
     public static final int MAX_AGENTS_PER_ADDRESS = 4;
 
     private static final System.Logger LOG = System.getLogger("io.internetdata");
+    // What the warning about a non-public client address is remembered as.
+    private static final String NOT_PUBLIC = "not-public";
     // The most often a quota_exceeded failure is logged, a capped answer and a spent quota's 429
     // alike: a site that fails open under a spent quota sees every request fail the same way, and
     // one line a request would be an outage of its own.
@@ -162,8 +164,8 @@ public final class Core<R> {
         if (bogon) {
             // Expected in local development. Anywhere else it means a proxy sits in front and its
             // own address is what reached us.
-            warn("resolved the client address as " + ip + ", which is not a public address. If "
-                    + "this application runs behind a proxy or load balancer, configure its "
+            warn(NOT_PUBLIC, "resolved the client address as " + ip + ", which is not a public address. "
+                    + "If this application runs behind a proxy or load balancer, configure its "
                     + "trusted-proxy setting or pass an ipSelector that reads your edge's header.");
         }
 
@@ -255,7 +257,13 @@ public final class Core<R> {
     // A misconfiguration is the same on every request, so saying so once is a warning and saying
     // so a million times is an outage of its own.
     private void warn(String message) {
-        if (!warned.add(message)) {
+        warn(message, message);
+    }
+
+    // A message holding what a visitor can write, as an address from a header is, is remembered by
+    // its kind: by its text it would be logged and kept once for every address they make up.
+    private void warn(String kind, String message) {
+        if (!warned.add(kind)) {
             return;
         }
         if (options.onWarn != null) {
