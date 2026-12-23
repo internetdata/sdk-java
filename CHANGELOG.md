@@ -25,6 +25,7 @@ What each release changed for you, newest first. Each line is a commit's summary
 - Middleware: allowBots sends the User-Agent of 6 more named crawlers ([`292fa4e`](https://github.com/internetdata/sdk-java/commit/292fa4e0274095093639a8060a83b1f4b9e10da4))
 - Middleware: allowBots sends the User-Agent of 6 more named crawlers ([`1b241aa`](https://github.com/internetdata/sdk-java/commit/1b241aa567a58eaa8d3cfa91ce5aa9240a774fb6))
 - Middleware: allowBots sends the User-Agent of Klaviyo's crawler ([`1d4e8f2`](https://github.com/internetdata/sdk-java/commit/1d4e8f2af53548560b641bb92043ec5d9ca3d2f8))
+- Middleware: allowBots sends the User-Agent of 14 more named crawlers ([`52b2449`](https://github.com/internetdata/sdk-java/commit/52b24490206770fcd1e274999005361542976dde))
 
 ### Fixes
 
@@ -42,6 +43,12 @@ What each release changed for you, newest first. Each line is a commit's summary
 - Raise Jackson to 2.23.1 ([`d9cff45`](https://github.com/internetdata/sdk-java/commit/d9cff4599a9cc3a88a16a089dd38758bf8dff91e))
 - Middleware: a bound with a NaN limit is refused when the middleware is built ([`e776ce2`](https://github.com/internetdata/sdk-java/commit/e776ce29df7edf3d6cc6cbe4cc51a56460be82eb))
 - Middleware: a bound written as a plain map is refused when built ([`aea32b5`](https://github.com/internetdata/sdk-java/commit/aea32b5cc33c6c89ae0d25c5be7b14e2d049d9dd))
+- Spec 2026.12.22.2: a spent quota, and is_tor as any Tor node ([`bea90cf`](https://github.com/internetdata/sdk-java/commit/bea90cf191807f070914e4677fd96b51fee94d10))
+- A zoned IPv6 address is judged without its zone ([`e1d0704`](https://github.com/internetdata/sdk-java/commit/e1d0704d213ccc505c97935ed9de674dd24c4163))
+- Cache: one entry for every spelling of an IPv6 address ([`57c30c8`](https://github.com/internetdata/sdk-java/commit/57c30c8545b289b380b4d820e4668d9bf7290557))
+- Middleware: warn of a non-public client address once, whatever the address ([`cb44dfe`](https://github.com/internetdata/sdk-java/commit/cb44dfe1c4a1df38fb01a2cefe1b28d0247408d6))
+- Middleware: name a private peer in the warning without its zone ([`67eb51b`](https://github.com/internetdata/sdk-java/commit/67eb51b0afe8b7c74eecbde63d195d363520fca3))
+- Middleware: allowBots remembers only a public address, under one text ([`061e034`](https://github.com/internetdata/sdk-java/commit/061e034652ed0cd957ab5dd4af71c13142b6234e))
 
 ## 4.0.0 - 2026-12-01
 
