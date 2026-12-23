@@ -163,10 +163,12 @@ public final class Core<R> {
         }
         if (bogon) {
             // Expected in local development. Anywhere else it means a proxy sits in front and its
-            // own address is what reached us.
-            warn(NOT_PUBLIC, "resolved the client address as " + ip + ", which is not a public address. "
-                    + "If this application runs behind a proxy or load balancer, configure its "
-                    + "trusted-proxy setting or pass an ipSelector that reads your edge's header.");
+            // own address is what reached us. The zone stays out of the log: whoever writes the
+            // header writes it, and it can be any text.
+            warn(NOT_PUBLIC, "resolved the client address as " + withoutZone(ip) + ", which is not a "
+                    + "public address. If this application runs behind a proxy or load balancer, "
+                    + "configure its trusted-proxy setting or pass an ipSelector that reads your "
+                    + "edge's header.");
         }
 
         CrawlerAgents.Claim claim = agents == null ? null : agents.claim(ip, userAgentOf.apply(request));

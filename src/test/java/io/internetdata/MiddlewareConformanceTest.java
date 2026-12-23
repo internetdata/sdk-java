@@ -169,6 +169,27 @@ class MiddlewareConformanceTest {
         }
     }
 
+    // The text after the % is whatever the visitor wrote, so the warning names the address without it.
+    @Test
+    void corpusNamesAZonedPrivateAddressWithoutItsZone() {
+        JsonNode zoned = middleware.get("bogonWarning").get("zoned");
+        String ip = zoned.get("ip").asText();
+        String names = zoned.get("names").asText();
+        StubHttpClient http = answeringOne();
+        List<String> warnings = new ArrayList<>();
+        try (InternetData client = InternetData.builder().httpClient(http).build()) {
+            Core<String> core = behindAProxy(client, warnings);
+
+            assertEquals(ip, core.evaluate(ip).ip().orElseThrow(), "the answer keeps the address as read");
+
+            assertEquals(1, warnings.size(), warnings.toString());
+            assertTrue(warnings.get(0).contains(names + ", which is not a public address"), warnings.get(0));
+            assertFalse(warnings.get(0).contains(ip.substring(ip.indexOf('%') + 1)), warnings.get(0));
+            assertTrue(warnings.get(0).chars().noneMatch(Character::isISOControl), "no escape code is logged");
+            assertEquals(List.of(), http.calls);
+        }
+    }
+
     @Test
     void twentyThousandPrivateAddressesAreOneWarningAndOneRememberedEntry() throws Exception {
         List<String> warnings = new ArrayList<>();
