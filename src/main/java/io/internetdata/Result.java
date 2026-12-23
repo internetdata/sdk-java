@@ -179,7 +179,7 @@ public final class Result {
         return Optional.ofNullable(raw.getIsVpn());
     }
 
-    /** In Tor IP: a Tor exit. Every plan includes this. */
+    /** In Tor IP: a Tor node. Every plan includes this. */
     public boolean isTor() {
         return Boolean.TRUE.equals(raw.getIsTor());
     }

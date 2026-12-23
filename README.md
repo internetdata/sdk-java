@@ -194,7 +194,7 @@ try {
 
 `kind()` is one of `BAD_REQUEST`, `UNAUTHORIZED`, `FORBIDDEN`, `RATE_LIMITED`, `QUOTA_EXCEEDED`, `SERVER_ERROR` or `NETWORK`. `getMessage()` is the API's own word where it sent one, so a database refusal reads `NOT_LICENSED` or `LICENSE_EXPIRED` rather than "403".
 
-Note that `RATE_LIMITED` and `QUOTA_EXCEEDED` both arrive as HTTP 429 and are not the same thing. A rate limit carries `Retry-After`, so retrying later works, and the library retries it for you, as it does 5xx and transport failures; `QUOTA_EXCEEDED` is a `429` without it: the organization's quota is spent (or a paid key's overage cap is reached) and it lasts until the quota resets, so the library never retries it, nor any other client error ([a capped answer raises](#a-capped-answer-raises)).
+Note that `RATE_LIMITED` and `QUOTA_EXCEEDED` both arrive as HTTP 429 and are not the same thing. A rate limit carries `Retry-After`, so retrying later works, and the library retries it for you, as it does 5xx and transport failures; `QUOTA_EXCEEDED` is a `429` without it: the organization's quota is spent (or a paid key's overage cap is reached) or, with no key, the address's own, and it lasts until the quota resets, so the library never retries it, nor any other client error ([a capped answer raises](#a-capped-answer-raises)).
 
 ### Timeouts
 

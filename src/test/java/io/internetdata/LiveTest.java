@@ -39,7 +39,7 @@ class LiveTest {
             System.out.println("1.1.1.1       -> isTor=" + notTor.isTor() + " isVpn=" + notTor.isVpn()
                     + " isVpn.orElse(false)=" + notTor.isVpn().orElse(false));
 
-            assertTrue(tor.isTor(), "185.220.101.1 is a Tor exit");
+            assertTrue(tor.isTor(), "185.220.101.1 is a Tor node");
             assertFalse(notTor.isTor(), "1.1.1.1 is not");
             // Absent, not false: these need a paid plan and this call carries no key.
             assertTrue(notTor.isVpn().isEmpty(), "an answer without a key must withhold is_vpn");

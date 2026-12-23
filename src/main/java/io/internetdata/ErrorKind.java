@@ -5,9 +5,9 @@ package io.internetdata;
  *
  * <p>{@link #RATE_LIMITED} and {@link #QUOTA_EXCEEDED} both arrive as HTTP 429 and are NOT the
  * same thing. A rate limit is the API protecting itself and carries {@code Retry-After}; retrying
- * works. A spent allowance (the organization's quota or overage cap, or, with no key, the address's
- * lookups for the UTC day) carries no such header and retrying will not help until it resets. The
- * header is the only thing that distinguishes them.
+ * works. A spent quota (the organization's quota or overage cap, or, with no key, the address's own
+ * quota) carries no such header and retrying will not help until it resets. The header is the only
+ * thing that distinguishes them.
  */
 public enum ErrorKind {
     BAD_REQUEST,

@@ -348,7 +348,7 @@ class ConformanceTest {
                             err.retryAfter().orElseThrow().toSeconds(), name);
                 } else {
                     assertTrue(err.retryAfter().isEmpty(),
-                            name + ": a 429 with no Retry-After is a spent allowance, not a rate limit");
+                            name + ": a 429 with no Retry-After is a spent quota, not a rate limit");
                 }
                 assertEquals(1, http.calls.size(), name + ": more than one request with retries off");
             }
@@ -432,7 +432,7 @@ class ConformanceTest {
     /**
      * A {@code Retry-After} is digits, or one of RFC 9110's three date forms in GMT, and nothing
      * else. {@code Long.parseLong} took a sign, so {@code +1} was a one-second throttle, and only
-     * the IMF-fixdate was read, so an RFC 850 or asctime date made the 429 a spent allowance.
+     * the IMF-fixdate was read, so an RFC 850 or asctime date made the 429 a spent quota.
      */
     @Test
     void aRetryAfterIsDigitsOrAnHttpDateAndNothingElse() {
@@ -1786,7 +1786,7 @@ class ConformanceTest {
         }
     }
 
-    // A per-entry failure carries no headers, so its 429 can only be a spent allowance, and a 500
+    // A per-entry failure carries no headers, so its 429 can only be a spent quota, and a 500
     // is the server's; neither is retried per entry, because retries belong to the call and the
     // call succeeded.
     @Test

@@ -35,8 +35,7 @@ import java.util.Set;
  * <p>Nothing here pins a field COUNT or which plan answers which member. A plan is asserted as a
  * RELATION, a keyed answer serving a superset of the keyless one, so a pricing change stays a
  * pricing change instead of arriving as a red SDK build. The CI key's organization is on the free
- * plan, whose first lookups each UTC day answer every field and the rest the basics, so the keyed
- * tests ask as few as they can.
+ * plan, so the keyed tests ask as few as they can.
  */
 class LookupTest {
     @ParameterizedTest(name = "{0}")
@@ -228,7 +227,7 @@ class LookupTest {
         assertTrue(probe.recorder().carriedKey(), "the key never reached the wire");
         assertFalse(entitlement.getPlan().getKey().isEmpty(), "the plan has no key");
         assertTrue(entitlement.getUsage().getWindowEnd().isAfter(entitlement.getUsage().getWindowStart()),
-                "the allowance window ends before it starts");
+                "the quota window ends before it starts");
         System.out.println("CI key: plan " + entitlement.getPlan().getKey() + ", "
                 + entitlement.getUsage().getRequests() + " of " + entitlement.getUsage().getQuota() + " this window");
     }

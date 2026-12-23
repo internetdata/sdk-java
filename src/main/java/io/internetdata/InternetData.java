@@ -161,9 +161,9 @@ public final class InternetData implements AutoCloseable {
      *
      * @throws CappedAnswerException.ForAddress {@link ErrorKind#QUOTA_EXCEEDED}, never retried, for
      *     an answer whose {@code cap_reached} is true (none is today), fresh or from the cache:
-     *     {@code result()} holds the answer. A spent allowance (a key's quota, or a keyless address's
-     *     lookups for the UTC day) is a 429 without {@code Retry-After}, an {@link
-     *     InternetDataException} of the same kind.
+     *     {@code result()} holds the answer. A spent quota (the organization's, or with no key the
+     *     address's own) is a 429 without {@code Retry-After}, an {@link InternetDataException} of
+     *     the same kind.
      * @throws InternetDataException {@link ErrorKind#BAD_REQUEST}, before anything is sent, for a
      *     string that is not an IP address: look up an AS with {@link #lookupAsn(long)}, and a domain
      *     with {@link #lookupDomain(String)}.
@@ -436,7 +436,7 @@ public final class InternetData implements AutoCloseable {
      * fails as a whole marks every address in it. Iteration order is the order the addresses were
      * first seen in the input. The batch endpoint needs a paid plan: a free-plan key's request of
      * two or more is a {@link ErrorKind#BAD_REQUEST} (HTTP 402). A request of one address is
-     * answered as its lookup would be. An entry the API refuses for a spent allowance is that address's
+     * answered as its lookup would be. An entry the API refuses for a spent quota is that address's
      * error, {@link ErrorKind#QUOTA_EXCEEDED}, and the batch still returns. An entry answered with
      * {@code cap_reached} true (none is today) is that address's {@link
      * CappedAnswerException.ForAddress}, fresh or from the cache.
