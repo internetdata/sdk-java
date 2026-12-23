@@ -5,6 +5,8 @@ import com.github.benmanes.caffeine.cache.Caffeine;
 import com.github.benmanes.caffeine.cache.Expiry;
 import com.github.benmanes.caffeine.cache.Ticker;
 
+import java.net.InetAddress;
+import java.net.UnknownHostException;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
@@ -47,7 +49,7 @@ final class CrawlerAgents {
             return null;
         }
         Claim[] claim = new Claim[1];
-        seen.asMap().compute(ip, (key, known) -> {
+        seen.asMap().compute(addressOf(ip), (key, known) -> {
             if (known == null) {
                 claim[0] = new Claim(header);
                 return List.of(header);
@@ -66,6 +68,27 @@ final class CrawlerAgents {
             return List.copyOf(grown);
         });
         return claim[0];
+    }
+
+    // One address under every spelling: an IPv6 literal by the address it parses to (an IPv4-mapped
+    // one as the IPv4 it carries), any other string as given. Only a literal reaches the parser, so
+    // nothing is looked up by name.
+    private static String addressOf(String ip) {
+        if (ip.indexOf(':') < 0 || ip.charAt(0) == '.'
+                || !ip.chars().allMatch(CrawlerAgents::isLiteralChar)) {
+            return ip;
+        }
+        try {
+            return InetAddress.getByName(ip).getHostAddress();
+        } catch (UnknownHostException e) {
+            return ip;
+        }
+    }
+
+    // ASCII only: Character.digit also reads another script's digits and fullwidth letters.
+    private static boolean isLiteralChar(int c) {
+        return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F')
+                || c == ':' || c == '.';
     }
 
     private static int weight(List<String> known) {

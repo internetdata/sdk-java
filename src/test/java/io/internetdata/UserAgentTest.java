@@ -245,7 +245,7 @@ class UserAgentTest {
         Map<String, String> sent = new HashMap<>();
         agents.fields().forEachRemaining(e -> sent.put(e.getKey(), e.getValue().asText()));
         assertEquals(Map.of("1.1.1.1", GOOGLEBOT, "9.9.9.9", "curl/8.0",
-                "2001:4860:4801:0010:0000:0000:0000:0001", "wget/1.0"), sent);
+                "2001:4860:4801:10::1", "wget/1.0"), sent);
         sent.keySet().forEach(ip -> assertTrue(ips.contains(ip), ip + " is not an address `ips` sends"));
     }
 

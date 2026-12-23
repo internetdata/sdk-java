@@ -171,7 +171,8 @@ public final class InternetData implements AutoCloseable {
     public Result lookup(String ip, LookupOptions options) {
         Objects.requireNonNull(ip, "ip");
         Objects.requireNonNull(options, "options");
-        // Judged, cached and sent as the IPv4 address it carries, if it is mapped.
+        // Judged, cached and sent as the IPv4 address it carries, if it is mapped, and as one text
+        // whatever the spelling of an IPv6 address; a bogon answers with the address as it was read.
         String carried = Bogon.unmapped(ip);
         if (!Bogon.isAddress(carried)) {
             // The API answers an AS or a domain at this path too, as an answer this call cannot
@@ -183,7 +184,7 @@ public final class InternetData implements AutoCloseable {
             // Answered here, so it carries no user agent verdict and sends nothing.
             return Result.bogon(carried);
         }
-        return lookup(new Key(carried, agentOf(options.userAgentOrNull())), options);
+        return lookup(new Key(Bogon.canonical(carried), agentOf(options.userAgentOrNull())), options);
     }
 
     private Result lookup(Key key, LookupOptions options) {
@@ -454,9 +455,9 @@ public final class InternetData implements AutoCloseable {
         // the override at the client's setting, which passes any test that does not measure peak.
         Semaphore limit = perCall == null ? gate : new Semaphore(perCall);
 
-        // An IPv4-mapped address is sent as the address it carries, once however many of its
-        // spellings were asked with one agent, and answered under each one asked. Each address goes
-        // with the agent userAgents names for it as given, else the batch's userAgent.
+        // An IPv4-mapped address is sent as the address it carries, and an IPv6 one as one text, once
+        // however many of its spellings were asked with one agent, and answered under each one asked.
+        // Each address goes with the agent userAgents names for it as given, else the batch's userAgent.
         LinkedHashSet<String> asked = new LinkedHashSet<>(ips);
         Map<String, String> agents = options.userAgentsOrEmpty();
         String everyAgent = agentOf(options.userAgentOrNull());
@@ -464,7 +465,8 @@ public final class InternetData implements AutoCloseable {
         LinkedHashSet<Key> unique = new LinkedHashSet<>();
         for (String ip : asked) {
             String agent = agents.containsKey(ip) ? agentOf(agents.get(ip)) : everyAgent;
-            Key key = new Key(Bogon.unmapped(ip), agent);
+            String carried = Bogon.unmapped(ip);
+            Key key = new Key(Bogon.isBogon(carried) ? carried : Bogon.canonical(carried), agent);
             keyOf.put(ip, key);
             unique.add(key);
         }

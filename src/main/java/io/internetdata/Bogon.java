@@ -75,6 +75,67 @@ public final class Bogon {
         return (v4 >>> 24) + "." + ((v4 >>> 16) & 0xff) + "." + ((v4 >>> 8) & 0xff) + "." + (v4 & 0xff);
     }
 
+    /**
+     * An IPv6 address as one text, whatever its spelling, and any other string as given.
+     *
+     * <p>{@code 2606:4700:4700:0:0:0:0:1111} and {@code 2606:4700:4700::1111} are one address, which
+     * the cache and the shared requests would otherwise count as two. The text is RFC 5952's:
+     * lowercase, no leading zeros, and the first longest run of two or more zero groups as {@code ::},
+     * which {@code InetAddress.getHostAddress} never writes.
+     */
+    static String canonical(String ip) {
+        if (ip == null || ip.indexOf(':') < 0) {
+            return ip;
+        }
+        BigInteger a = parseV6(ip);
+        // parseV6 also reads a "::" that stands for no group, which no address spells.
+        if (a == null || (ip.contains("::") && groupsSpelled(ip) > 7)) {
+            return ip;
+        }
+        int[] group = new int[8];
+        for (int i = 0; i < 8; i++) {
+            group[i] = a.shiftRight(16 * (7 - i)).intValue() & 0xffff;
+        }
+        int runAt = -1;
+        int runLength = 1;
+        for (int i = 0; i < 8; i++) {
+            if (group[i] != 0) {
+                continue;
+            }
+            int end = i;
+            while (end < 8 && group[end] == 0) {
+                end++;
+            }
+            if (end - i > runLength) {
+                runAt = i;
+                runLength = end - i;
+            }
+            i = end;
+        }
+        StringBuilder out = new StringBuilder();
+        for (int i = 0; i < 8; i++) {
+            if (i == runAt) {
+                out.append("::");
+                i += runLength - 1;
+                continue;
+            }
+            if (out.length() > 0 && out.charAt(out.length() - 1) != ':') {
+                out.append(':');
+            }
+            out.append(Integer.toHexString(group[i]));
+        }
+        return out.toString();
+    }
+
+    // The groups a text writes out, a trailing IPv4 address being two.
+    private static int groupsSpelled(String ip) {
+        int groups = 0;
+        for (String field : splitFields(ip)) {
+            groups += field.indexOf('.') >= 0 ? 2 : 1;
+        }
+        return groups;
+    }
+
     private static boolean contains(List<Range> ranges, BigInteger addr) {
         for (Range r : ranges) {
             if (addr.and(r.mask).equals(r.network)) {
