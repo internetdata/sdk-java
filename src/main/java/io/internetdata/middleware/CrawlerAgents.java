@@ -4,15 +4,17 @@ import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
 import com.github.benmanes.caffeine.cache.Expiry;
 import com.github.benmanes.caffeine.cache.Ticker;
+import io.internetdata.Bogon;
 
 import java.net.InetAddress;
 import java.net.UnknownHostException;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.regex.Pattern;
 
 /**
- * The crawler agents each address was looked up with. Only a crawler's agent is sent, and an
+ * The crawler agents each public address was looked up with. Only a crawler's agent is sent, and an
  * address claiming more than {@link Core#MAX_AGENTS_PER_ADDRESS} of them in an hour sends none past
  * those, so a visitor inventing an agent per request spends at most that many lookups.
  */
@@ -24,6 +26,14 @@ final class CrawlerAgents {
     // so the cache holds at most 10,000 addresses, and fewer once their agents are long.
     private static final int ENTRY_WEIGHT = 400;
     private static final long MAX_WEIGHT = 10_000L * ENTRY_WEIGHT;
+
+    // A dotted quad, or hex digits, colons and dots with a colon ahead of any dot: InetAddress reads
+    // either as a literal or refuses it, and never asks a name server about it.
+    private static final String OCTET = "(25[0-5]|2[0-4][0-9]|[01]?[0-9]?[0-9])";
+    private static final Pattern LITERAL = Pattern.compile(
+            "(" + OCTET + "\\.){3}" + OCTET + "|[0-9A-Fa-f]*:[0-9A-Fa-f:.]*");
+    // 0000:0000:0000:0000:0000:ffff:255.255.255.255
+    private static final int LONGEST_LITERAL = 45;
 
     /** What a request's agent comes to: the agent the lookup sends, null past the address's bound. */
     record Claim(String agent) {}
@@ -43,13 +53,20 @@ final class CrawlerAgents {
                 .build();
     }
 
-    /** This request's claim, or null when its header names no crawler: that one sends no agent. */
+    /**
+     * This request's claim, or null when it sends no agent: its header names no crawler, or its
+     * address is not a public one, which no answer could verify a crawler at.
+     */
     Claim claim(String ip, String header) {
         if (header == null || header.isEmpty() || !Core.namesCrawler(header)) {
             return null;
         }
+        String address = publicAddress(ip);
+        if (address == null) {
+            return null;
+        }
         Claim[] claim = new Claim[1];
-        seen.asMap().compute(addressOf(ip), (key, known) -> {
+        seen.asMap().compute(address, (key, known) -> {
             if (known == null) {
                 claim[0] = new Claim(header);
                 return List.of(header);
@@ -70,25 +87,18 @@ final class CrawlerAgents {
         return claim[0];
     }
 
-    // One address under every spelling: an IPv6 literal by the address it parses to (an IPv4-mapped
-    // one as the IPv4 it carries), any other string as given. Only a literal reaches the parser, so
-    // nothing is looked up by name.
-    private static String addressOf(String ip) {
-        if (ip.indexOf(':') < 0 || ip.charAt(0) == '.'
-                || !ip.chars().allMatch(CrawlerAgents::isLiteralChar)) {
-            return ip;
+    // The one text a public address is remembered under, whatever its spelling (an IPv4-mapped one as
+    // the IPv4 it carries), and null for an address that is not public and for text that is none. A
+    // header a visitor writes can hold anything, of any length, and would earn a record for each.
+    private static String publicAddress(String ip) {
+        if (ip.length() > LONGEST_LITERAL || !LITERAL.matcher(ip).matches() || Bogon.isBogon(ip)) {
+            return null;
         }
         try {
             return InetAddress.getByName(ip).getHostAddress();
         } catch (UnknownHostException e) {
-            return ip;
+            return null;
         }
-    }
-
-    // ASCII only: Character.digit also reads another script's digits and fullwidth letters.
-    private static boolean isLiteralChar(int c) {
-        return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F')
-                || c == ':' || c == '.';
     }
 
     private static int weight(List<String> known) {

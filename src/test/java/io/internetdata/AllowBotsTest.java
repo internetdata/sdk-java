@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.github.benmanes.caffeine.cache.Cache;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.internetdata.middleware.Condition;
 import io.internetdata.middleware.Core;
@@ -15,6 +16,7 @@ import io.internetdata.model.UserAgentVerdict;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
+import java.lang.reflect.Field;
 import java.net.URI;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
@@ -119,6 +121,64 @@ class AllowBotsTest {
 
     private static String query(StubHttpClient http, int call) {
         return URI.create(http.calls.get(call)).getRawQuery();
+    }
+
+    // The addresses whose agents the core remembers, read from its cache.
+    private static int remembered(Core<Req> core) throws ReflectiveOperationException {
+        Field agents = Core.class.getDeclaredField("agents");
+        agents.setAccessible(true);
+        Object record = agents.get(core);
+        Field seen = record.getClass().getDeclaredField("seen");
+        seen.setAccessible(true);
+        Cache<?, ?> cache = (Cache<?, ?>) seen.get(record);
+        cache.cleanUp();
+        return cache.asMap().size();
+    }
+
+    // A header the selector reads can hold anything, at any length, so nothing but a public address
+    // earns a record.
+    @Test
+    void twoThousandLongClientAddressesKeepNoRecord() throws Exception {
+        StubHttpClient http = anyOrigin("verified", null);
+        Core<Req> core = core(http, new Options<Req>().allowBots(true).onWarn(warning -> { }));
+        String filler = "z".repeat(8_000);
+        for (int i = 0; i < 1_000; i++) {
+            core.evaluate(new Req(filler + i, GOOGLEBOT));
+            core.evaluate(new Req("fe80::1%" + filler + i, GOOGLEBOT));
+        }
+        assertEquals(0, remembered(core));
+        assertEquals(List.of(), http.calls);
+    }
+
+    @Test
+    void anAddressThatIsNotPublicOrIsNoneKeepsNoRecord() throws Exception {
+        Core<Req> core = core(anyOrigin("verified", null), new Options<Req>().allowBots(true)
+                .onWarn(warning -> { }));
+        for (String ip : List.of("10.0.0.1", "127.0.0.1", "::1", "fe80::1%eth0", "::ffff:192.168.1.1",
+                "example.com", "256.1.1.1", "1.2.3", "1:2:3", "::g", "[2606:4700:4700::1111]",
+                "2606:4700:4700::1111/64", "AS15169")) {
+            core.evaluate(new Req(ip, GOOGLEBOT));
+            assertEquals(0, remembered(core), ip);
+        }
+    }
+
+    // A zone or another spelling is the same address: one record, and its four agents and no more.
+    @Test
+    void aZoneOrASpellingEarnsAnAddressNoRecordOfItsOwn() throws Exception {
+        StubHttpClient http = anyOrigin("verified", null);
+        Core<Req> core = core(http, new Options<Req>().allowBots(true).onWarn(warning -> { }));
+        List<String> forms = List.of("2001:4860:4801:10::1", "2001:4860:4801:10::1%eth0",
+                "2001:4860:4801:0010:0000:0000:0000:0001", "2001:4860:4801:10:0:0:0:1%2", "2001:4860:4801:10::1%x");
+        for (int i = 0; i < forms.size(); i++) {
+            core.evaluate(new Req(forms.get(i), crawler(i)));
+        }
+        assertEquals(1, remembered(core));
+        assertEquals(4, agents(http).stream().filter(agent -> agent != null).count());
+
+        for (String ip : List.of("8.8.8.8", "008.008.008.008", "::ffff:8.8.8.8", "0:0:0:0:0:ffff:808:808")) {
+            core.evaluate(new Req(ip, GOOGLEBOT));
+        }
+        assertEquals(2, remembered(core));
     }
 
     @Test
