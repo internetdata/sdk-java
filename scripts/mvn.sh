@@ -20,13 +20,14 @@ M2_DIR="${M2_DIR:-${HOME}/.m2}"
 
 mkdir -p "$M2_DIR"
 
-# A repository linked to another disk is mounted at the link's target too, where the link inside
-# the container points: otherwise it dangles there, and Maven cannot create its local repository.
+# A repository linked to another disk is mounted over its link as well, whatever the link's text (a
+# relative path, another link): otherwise it dangles in the container, and Maven cannot create its
+# local repository.
 mounts=(-v "$PWD:/w" -v "$M2_DIR:/root/.m2")
 if [ -L "$M2_DIR/repository" ] ; then
     repository="$(readlink -f "$M2_DIR/repository")"
     mkdir -p "$repository"
-    mounts+=(-v "${repository}:${repository}")
+    mounts+=(-v "${repository}:/root/.m2/repository")
 fi
 
 docker run --rm \
