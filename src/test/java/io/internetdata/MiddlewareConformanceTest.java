@@ -143,7 +143,8 @@ class MiddlewareConformanceTest {
                 assertFalse(found.isBlocked(), peer);
                 assertTrue(found.error().isEmpty(), peer);
                 assertTrue(found.result().orElseThrow().isBogon(), peer);
-                assertEquals(peer.substring(0, peer.indexOf('%')), found.ip().orElseThrow());
+                assertEquals(peer, found.ip().orElseThrow());
+                assertEquals(peer, found.result().orElseThrow().ip());
                 assertEquals(0, http.calls.size());
             }
         }

@@ -221,7 +221,8 @@ final class StubHttpClient extends HttpClient {
             inFlight.decrementAndGet();
         }
 
-        String path = uri.getPath();
+        // The raw path, decoded once as a server does: an address's zone arrives as %25.
+        String path = uri.getRawPath();
         Route route = "POST".equals(request.method()) && "/batch".equals(path)
                 ? (batchRoute != null ? batchRoute : batch(request))
                 : responder.apply(URLDecoder.decode(

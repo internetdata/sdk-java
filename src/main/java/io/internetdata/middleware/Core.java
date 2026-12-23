@@ -148,7 +148,10 @@ public final class Core<R> {
             return null;
         }
         String resolved = selector.apply(request);
-        String ip = withoutZone(resolved == null ? "" : resolved.trim());
+        String read = resolved == null ? "" : resolved.trim();
+        // The client answers a zoned bogon itself, under the text as read.
+        boolean bogon = Bogon.isBogon(read);
+        String ip = bogon ? read : withoutZone(read);
         if (ip.isEmpty()) {
             warn("could not resolve a client address from this request; pass an ipSelector that "
                     + "knows where yours comes from");
@@ -156,7 +159,7 @@ public final class Core<R> {
                     new InternetDataException(ErrorKind.BAD_REQUEST,
                             "no client address on the request"));
         }
-        if (Bogon.isBogon(ip)) {
+        if (bogon) {
             // Expected in local development. Anywhere else it means a proxy sits in front and its
             // own address is what reached us.
             warn("resolved the client address as " + ip + ", which is not a public address. If "
@@ -196,12 +199,12 @@ public final class Core<R> {
                 ip, result, null);
     }
 
-    // A link-local IPv6 peer reads off a socket with its zone, "fe80::1%eth0" (RFC 4007): it names an
-    // interface on this host, no part of the address, and the client refuses what carries it as no
-    // address, so failClosed would have refused a private peer it promises to answer locally.
+    // A peer can read off a socket with its zone (RFC 4007), which names an interface on this host and
+    // which the API refuses, so a public address is asked about without it.
     private static String withoutZone(String ip) {
         int zone = ip.indexOf('%');
-        return zone > 0 && ip.indexOf(':') >= 0 ? ip.substring(0, zone) : ip;
+        boolean zoned = zone >= 0 && zone < ip.length() - 1 && ip.lastIndexOf(':', zone) >= 0;
+        return zoned ? ip.substring(0, zone) : ip;
     }
 
     private void reportMissing(Result result, boolean noAgentSent) {
