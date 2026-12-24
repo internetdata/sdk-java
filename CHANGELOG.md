@@ -26,6 +26,8 @@ What each release changed for you, newest first. Each line is a commit's summary
 - Middleware: allowBots sends the User-Agent of 6 more named crawlers ([`1b241aa`](https://github.com/internetdata/sdk-java/commit/1b241aa567a58eaa8d3cfa91ce5aa9240a774fb6))
 - Middleware: allowBots sends the User-Agent of Klaviyo's crawler ([`1d4e8f2`](https://github.com/internetdata/sdk-java/commit/1d4e8f2af53548560b641bb92043ec5d9ca3d2f8))
 - Middleware: allowBots sends the User-Agent of 14 more named crawlers ([`52b2449`](https://github.com/internetdata/sdk-java/commit/52b24490206770fcd1e274999005361542976dde))
+- Middleware: allowBots sends the User-Agent of 8 more named crawlers ([`f997fa4`](https://github.com/internetdata/sdk-java/commit/f997fa4f6f15f9540787f3e3d4ad1e0f21534774))
+- Middleware: a failed lookup and a missing key are logged ([`d075378`](https://github.com/internetdata/sdk-java/commit/d0753788108047461d902618a19fa3e0c6ae4961))
 
 ### Fixes
 
@@ -49,6 +51,10 @@ What each release changed for you, newest first. Each line is a commit's summary
 - Middleware: warn of a non-public client address once, whatever the address ([`cb44dfe`](https://github.com/internetdata/sdk-java/commit/cb44dfe1c4a1df38fb01a2cefe1b28d0247408d6))
 - Middleware: name a private peer in the warning without its zone ([`67eb51b`](https://github.com/internetdata/sdk-java/commit/67eb51b0afe8b7c74eecbde63d195d363520fca3))
 - Middleware: allowBots remembers only a public address, under one text ([`061e034`](https://github.com/internetdata/sdk-java/commit/061e034652ed0cd957ab5dd4af71c13142b6234e))
+- Middleware: allowBots sends at most the 1,024 bytes of a User-Agent the API reads ([`8756bea`](https://github.com/internetdata/sdk-java/commit/8756bea16aac07c4e9f7e393b432e730f8e2f369))
+- A closed client says it is closed ([`03d5e8b`](https://github.com/internetdata/sdk-java/commit/03d5e8b101e4c06276d892b1e6b95d92abb34620))
+- A batch the executor refuses no longer uses up a concurrency slot ([`587c977`](https://github.com/internetdata/sdk-java/commit/587c97754d4bbe14f6eab13d27d535a3d7d95206))
+- A base URL that cannot be read keeps its login out of the error ([`138d075`](https://github.com/internetdata/sdk-java/commit/138d075edba2a29626e4ff8f1d2144337cf44ed9))
 
 ## 4.0.0 - 2026-12-01
 
