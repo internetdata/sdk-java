@@ -125,7 +125,8 @@ public final class Options<R> {
      * {@code User-Agent} when it names a crawler, and a request whose answer's {@code user_agent}
      * verdict is {@code verified} is never refused, whatever its condition matches; the answer is
      * still attached. Any other agent, an absent or an empty header sends none, since its verdict
-     * could only be {@code not_bot}. One address is looked up with at most {@link
+     * could only be {@code not_bot}. Only an agent's first 1,024 bytes of UTF-8 are sent, as much
+     * as the API reads. One address is looked up with at most {@link
      * Core#MAX_AGENTS_PER_ADDRESS} crawler agents an hour: past those its lookup sends none, and a
      * request passes as a crawler only where the answer's {@code bot.verified} is true. The verdict
      * needs a paid plan that includes it: once an agent was sent and a served answer carries no

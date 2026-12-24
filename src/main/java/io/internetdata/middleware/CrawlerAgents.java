@@ -22,6 +22,9 @@ final class CrawlerAgents {
     /** How long an address's agents are remembered, from its first one: the client's default TTL. */
     static final Duration REMEMBERED = Duration.ofHours(1);
 
+    // The most of an agent the API reads, in bytes of UTF-8.
+    private static final int AGENT_BYTES = 1024;
+
     // One weight budget for both bounds: an address weighs ENTRY_WEIGHT plus its agents' characters,
     // so the cache holds at most 10,000 addresses, and fewer once their agents are long.
     private static final int ENTRY_WEIGHT = 400;
@@ -57,7 +60,8 @@ final class CrawlerAgents {
      * This request's claim, or null when it sends no agent: its header names no crawler, or its
      * address is not a public one, which no answer could verify a crawler at.
      */
-    Claim claim(String ip, String header) {
+    Claim claim(String ip, String sent) {
+        String header = asRead(sent);
         if (header == null || header.isEmpty() || !Core.namesCrawler(header)) {
             return null;
         }
@@ -85,6 +89,26 @@ final class CrawlerAgents {
             return List.copyOf(grown);
         });
         return claim[0];
+    }
+
+    // What the API reads of an agent: its first AGENT_BYTES of UTF-8, cut between two characters.
+    // Sent whole, a long one made a URL too long to be served, so the lookup failed and the request
+    // was let through.
+    private static String asRead(String agent) {
+        if (agent == null) {
+            return null;
+        }
+        int bytes = 0;
+        int end = 0;
+        while (end < agent.length()) {
+            int point = agent.codePointAt(end);
+            bytes += point < 0x80 ? 1 : point < 0x800 ? 2 : point < 0x10000 ? 3 : 4;
+            if (bytes > AGENT_BYTES) {
+                break;
+            }
+            end += Character.charCount(point);
+        }
+        return agent.substring(0, end);
     }
 
     // The one text a public address is remembered under, whatever its spelling (an IPv4-mapped one as
