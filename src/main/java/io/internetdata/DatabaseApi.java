@@ -36,7 +36,8 @@ import java.util.Objects;
  * wire shape for one database family.
  *
  * <p>Access is granted by CONTRACT rather than self-serve, so a key that authenticates perfectly
- * still answers {@link ErrorKind#FORBIDDEN} for a database its organization does not license.
+ * still answers {@link ErrorKind#FORBIDDEN} for a database its organization does not license. Every
+ * organization holds the Open databases from the start.
  */
 public final class DatabaseApi {
     // A byte[] cannot be longer than this, so a database past it is read in growing chunks and
