@@ -12,6 +12,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -35,10 +36,12 @@ public final class Core<R> {
     private static final System.Logger LOG = System.getLogger("io.internetdata");
     // What the warning about a non-public client address is remembered as.
     private static final String NOT_PUBLIC = "not-public";
-    // The most often a quota_exceeded failure is logged, a capped answer and a spent quota's 429
-    // alike: a site that fails open under a spent quota sees every request fail the same way, and
-    // one line a request would be an outage of its own.
-    private static final long CAPPED_LOG_EVERY = Duration.ofMinutes(1).toNanos();
+    // The most often a kind of failed lookup is logged: a site whose lookups fail sees every request
+    // fail the same way, and one line a request would be an outage of its own.
+    private static final long FAILURE_LOG_EVERY = Duration.ofMinutes(1).toNanos();
+    private static final String NO_KEY = "internetdata: no API key is set, so addresses are looked up on "
+            + "the small quota this server's own address has, with the basic fields alone. Pass apiKey, "
+            + "or a client of your own: https://app.internetdata.io";
 
     private final Options<R> options;
     private final InternetData client;
@@ -49,8 +52,11 @@ public final class Core<R> {
     private final List<Map<String, Object>> condition;
     private final Set<String> warned = Collections.newSetFromMap(new ConcurrentHashMap<>());
     private final LongSupplier nanos;
-    // When a quota_exceeded failure was last logged, on nanos; null before the first.
+    // When each kind of failed lookup was last logged, on nanos; null before the first. A spent
+    // quota, a refused key and a failure that passes keep a minute each.
     private final AtomicReference<Long> cappedLoggedAt = new AtomicReference<>();
+    private final AtomicReference<Long> refusedKeyLoggedAt = new AtomicReference<>();
+    private final AtomicReference<Long> passingLoggedAt = new AtomicReference<>();
 
     /**
      * @param defaultIpSelector the framework's own accessor, used when the caller named none.
@@ -71,7 +77,7 @@ public final class Core<R> {
         this(options, defaultIpSelector, userAgentOf, System::nanoTime);
     }
 
-    // The clock the capped log's minute counts on, for a test to move.
+    // The clock the logs' minutes count on, for a test to move.
     Core(Options<R> options, Function<R, String> defaultIpSelector, Function<R, String> userAgentOf,
             LongSupplier nanos) {
         this.nanos = nanos;
@@ -99,6 +105,9 @@ public final class Core<R> {
                 builder.baseUrl(options.baseUrl);
             }
             this.client = builder.build();
+            if (options.apiKey == null || options.apiKey.isBlank()) {
+                warn(NO_KEY);
+            }
         }
         // Per call rather than only on the client built above, so an injected client is held to
         // the request path's bound too.
@@ -138,11 +147,13 @@ public final class Core<R> {
     /**
      * Classify one request. Answers null when {@code skip} claimed it.
      *
-     * <p>A failed LOOKUP is not thrown: it lands on {@link Lookup#error()} and the request is let
-     * through. A capped answer, or a key past its quota (a 429 with no answer), is a failed lookup:
-     * nothing is attached, {@code failClosed} refuses, and it is logged at error level, naming
-     * {@code quota_exceeded}, at most once a minute for this instance. Any other failure logs
-     * nothing. What CAN throw is a misconfiguration - a condition naming a member the plan does not
+     * <p>A failed LOOKUP is not thrown: it lands on {@link Lookup#error()} with nothing attached,
+     * and the request is let through, or refused under {@code failClosed}. It is logged at most once
+     * a minute for this instance: {@code quota_exceeded} (a capped answer, or a key past its quota,
+     * a 429 with no answer) and a refused key ({@code unauthorized}, {@code forbidden}) at error
+     * level, a {@code network}, {@code server_error} or {@code rate_limited} failure as a warning
+     * through {@code onWarn}, each of the three on a minute of its own. A {@code bad_request} is not
+     * logged. What CAN throw is a misconfiguration - a condition naming a member the plan does not
      * serve, with {@code onMissingField} set to THROW.
      */
     public Lookup evaluate(R request) {
@@ -180,9 +191,7 @@ public final class Core<R> {
         try {
             result = client.lookup(ip, perCall);
         } catch (InternetDataException e) {
-            if (e.kind() == ErrorKind.QUOTA_EXCEEDED) {
-                logCapped(e);
-            }
+            logFailure(e);
             return new Lookup(options.failClosed, ip, null, e);
         }
         if (condition != null) {
@@ -238,15 +247,45 @@ public final class Core<R> {
         warn(message);
     }
 
+    // Says what a failed lookup left unchecked. A bad_request is said nowhere, since a visitor can
+    // cause one, and only the quota's line holds the error's message.
+    private void logFailure(InternetDataException error) {
+        String kind = error.kind().name().toLowerCase(Locale.ROOT);
+        String outcome = options.failClosed ? "refused" : "let through";
+        switch (error.kind()) {
+            case QUOTA_EXCEEDED -> logCapped(error);
+            case UNAUTHORIZED, FORBIDDEN -> {
+                if (due(refusedKeyLoggedAt)) {
+                    LOG.log(System.Logger.Level.ERROR, "internetdata: a lookup raised " + kind + ": the API "
+                            + "refused this API key, so requests are not being checked. This one was " + outcome
+                            + ", with nothing attached. Set a key that works (logged at most once a minute).");
+                }
+            }
+            case NETWORK, SERVER_ERROR, RATE_LIMITED -> {
+                if (due(passingLoggedAt)) {
+                    emit("internetdata: a lookup raised " + kind + ", so this request was " + outcome
+                            + " without being checked (logged at most once a minute).");
+                }
+            }
+            default -> {
+            }
+        }
+    }
+
+    // Whether this kind of line is due: not within a minute of its last one.
+    private boolean due(AtomicReference<Long> loggedAt) {
+        long now = nanos.getAsLong();
+        Long last = loggedAt.get();
+        if (last != null && now - last < FAILURE_LOG_EVERY) {
+            return false;
+        }
+        return loggedAt.compareAndSet(last, now);
+    }
+
     // Loud, since a spent quota leaves every request without its lookup and nothing else says so,
     // and rare, once a minute however many requests fail open.
     private void logCapped(InternetDataException error) {
-        long now = nanos.getAsLong();
-        Long last = cappedLoggedAt.get();
-        if (last != null && now - last < CAPPED_LOG_EVERY) {
-            return;
-        }
-        if (!cappedLoggedAt.compareAndSet(last, now)) {
+        if (!due(cappedLoggedAt)) {
             return;
         }
         LOG.log(System.Logger.Level.ERROR, "internetdata: quota_exceeded: " + error.getMessage() + ". "
@@ -265,9 +304,12 @@ public final class Core<R> {
     // A message holding what a visitor can write, as an address from a header is, is remembered by
     // its kind: by its text it would be logged and kept once for every address they make up.
     private void warn(String kind, String message) {
-        if (!warned.add(kind)) {
-            return;
+        if (warned.add(kind)) {
+            emit(message);
         }
+    }
+
+    private void emit(String message) {
         if (options.onWarn != null) {
             options.onWarn.accept(message);
         } else {

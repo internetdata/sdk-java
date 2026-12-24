@@ -32,8 +32,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * fails open with nothing attached, or refuses under {@code failClosed}, and logs at error level
  * naming {@code quota_exceeded} at most once a minute per middleware, however many requests fail
  * open. So does its {@code middleware.quotaSpent} twin, a key past its quota refused with a 429 and
- * no answer, which shares the minute; another failure logs nothing. The minute is counted on a clock
- * moved by hand, so the test waits for nothing.
+ * no answer, which shares the minute. A refused key and a failure that passes by itself keep minutes
+ * of their own, which {@code FailedLookupTest} covers from the corpus. Every minute is counted on a
+ * clock moved by hand, so the tests wait for nothing.
  */
 class CappedAnswerTest {
     private static final String IP = "146.70.116.130";
@@ -58,7 +59,7 @@ class CappedAnswerTest {
     private JsonNode spent;
     private Level before;
 
-    // What the server answers with: the capped answer, the spent quota's 429, or a server error.
+    // What the server answers with: the capped answer, the spent quota's 429, or a bare status.
     private volatile String failure = "capped";
 
     @BeforeEach
@@ -77,8 +78,8 @@ class CappedAnswerTest {
                 text = spent.get("body").toString();
                 spent.get("headers").properties().forEach(header ->
                         exchange.getResponseHeaders().add(header.getKey(), header.getValue().asText()));
-            } else if (failure.equals("error")) {
-                status = 500;
+            } else if (!failure.equals("capped")) {
+                status = Integer.parseInt(failure);
                 text = "{\"error\":\"internal error\"}";
             }
             byte[] body = text.getBytes(StandardCharsets.UTF_8);
@@ -239,14 +240,51 @@ class CappedAnswerTest {
     }
 
     @Test
-    void aFailureThatIsNotQuotaExceededLogsNothing() {
-        failure = "error";
+    void aFailureThatIsNotQuotaExceededIsNoQuotaLine() {
+        failure = "500";
         Core<String> core = core(false, new AtomicLong());
 
         Lookup lookup = core.evaluate(IP);
 
         assertEquals(io.internetdata.ErrorKind.SERVER_ERROR, lookup.error().orElseThrow().kind());
         assertFalse(lookup.isBlocked());
-        assertEquals(List.of(), logged);
+        assertEquals(1, logged.size());
+        assertEquals(Level.WARNING, logged.get(0).getLevel());
+        assertTrue(logged.get(0).getMessage().contains("server_error"), logged.get(0).getMessage());
+        assertFalse(logged.get(0).getMessage().contains("quota_exceeded"), logged.get(0).getMessage());
+    }
+
+    // A spent quota, a refused key and a failure that passes each have a minute of their own, so one
+    // never holds back another, and the two kinds that share a minute share its one line.
+    @Test
+    void eachKindOfFailureKeepsAMinuteOfItsOwn() {
+        AtomicLong clock = new AtomicLong();
+        Core<String> core = core(false, clock);
+        int n = 0;
+        for (String status : List.of("401", "503", "spent", "403", "500")) {
+            failure = status;
+            core.evaluate(address(n++));
+        }
+        assertEquals(List.of("unauthorized", "server_error", "quota_exceeded"), named());
+
+        clock.addAndGet(Duration.ofSeconds(60).toNanos() - 1);
+        failure = "401";
+        core.evaluate(address(n++));
+        failure = "503";
+        core.evaluate(address(n++));
+        assertEquals(3, logged.size(), "still within the minute a nanosecond before it ends");
+
+        clock.addAndGet(1);
+        failure = "403";
+        core.evaluate(address(n++));
+        failure = "503";
+        core.evaluate(address(n++));
+        assertEquals(List.of("unauthorized", "server_error", "quota_exceeded", "forbidden", "server_error"), named());
+    }
+
+    // The kind each logged line names.
+    private List<String> named() {
+        return logged.stream().map(line -> line.getMessage().replaceAll("^internetdata: (a lookup raised )?([a-z_]+).*", "$2"))
+                .toList();
     }
 }
