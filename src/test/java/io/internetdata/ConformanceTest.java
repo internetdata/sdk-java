@@ -244,7 +244,8 @@ class ConformanceTest {
                 for (JsonNode object : checked.get("objects")) {
                     Optional<?> value = member(answer, object.asText());
                     assertTrue(value.isPresent(), name + ": " + object.asText() + " should be present");
-                    boolean shouldBe = empty.contains(object.asText());
+                    boolean shouldBe = empty.contains(object.asText())
+                            || onlyEmptyLists(c.get("body").get(object.asText()));
                     assertEquals(shouldBe, isEmpty(value.get()),
                             name + ": " + object.asText() + (shouldBe ? " should" : " should not") + " be empty");
                 }
@@ -1967,6 +1968,20 @@ class ConformanceTest {
     }
 
     // Present and empty: a detail object as {} reads it, or an empty list.
+    // The generator starts a list empty, so an object served with only empty lists, as a domain's
+    // dns is where it has no records, reads as a model built with nothing.
+    private static boolean onlyEmptyLists(JsonNode served) {
+        if (!served.isObject() || served.isEmpty()) {
+            return false;
+        }
+        for (JsonNode member : served) {
+            if (!member.isArray() || !member.isEmpty()) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     private static boolean isEmpty(Object value) throws IOException {
         if (value instanceof Collection<?> list) {
             return list.isEmpty();
