@@ -953,7 +953,8 @@ public final class InternetData implements AutoCloseable {
             try {
                 uri = new URI(baseUrl);
             } catch (URISyntaxException e) {
-                throw new IllegalArgumentException("baseUrl is not a URL: " + e.getReason(), e);
+                // Its message quotes the whole text, so it is not kept as the cause.
+                throw new IllegalArgumentException("baseUrl is not a URL: " + e.getReason());
             }
             String scheme = uri.getScheme();
             boolean web = scheme != null && (scheme.equalsIgnoreCase("http") || scheme.equalsIgnoreCase("https"));

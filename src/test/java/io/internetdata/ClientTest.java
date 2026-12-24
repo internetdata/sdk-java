@@ -137,6 +137,17 @@ class ClientTest {
         assertThrows(NullPointerException.class, () -> InternetData.builder().httpClient(null));
     }
 
+    // The JDK's own message quotes the whole text, a login in it too, so it is no cause of ours.
+    @Test
+    void aBaseUrlThatCannotBeReadKeepsItsLoginOutOfTheError() {
+        IllegalArgumentException refused = assertThrows(IllegalArgumentException.class,
+                () -> InternetData.builder().baseUrl("https://user:p^ss@proxy.example.test"));
+        for (Throwable cause = refused; cause != null; cause = cause.getCause()) {
+            assertFalse(cause.getMessage().contains("p^ss"), cause.getMessage());
+        }
+        assertTrue(refused.getMessage().startsWith("baseUrl is not a URL: "), refused.getMessage());
+    }
+
     /**
      * A cache no answer can live in is refused where it is SET, not built.
      *
