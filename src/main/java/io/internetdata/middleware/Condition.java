@@ -19,10 +19,14 @@ import java.util.Set;
  *
  * <pre>{@code
  * Map.of("location", Map.of("country", List.of("CU", "IR", "KP")))
- * Map.of("asn", Map.of("type", "hosting"))
+ * Map.of("asn", Map.of("type", "education"))
  * Map.of("is_vpn", true, "vpn", Map.of("provider", "nordvpn"))
- * Map.of("is_resproxy", true, "resproxy", Map.of("hits", Bound.gte(5)))
+ * Map.of("is_dcproxy", true, "dcproxy", Map.of("hits", Bound.gte(5)))
  * }</pre>
+ *
+ * <p>A condition on residential proxies or on hosting also refuses people on iCloud Private Relay,
+ * Apple's service for iPhone and Mac users, whose addresses are often seen as both. To act on either
+ * yet let them in, decide in your own code, on {@code isRelay()} first.
  *
  * <p>A value may be a scalar (equality, strings without regard to case), a {@link Collection}
  * meaning any-of, a {@link Bound} comparing a number, or a nested condition. Against a member the
