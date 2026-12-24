@@ -3,6 +3,7 @@ package io.internetdata;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
@@ -10,6 +11,11 @@ import org.junit.jupiter.api.function.Executable;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.Executor;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /** A call that needs the client's own threads once {@code close()} has stopped them. */
 class ClosedClientTest {
@@ -45,5 +51,26 @@ class ClosedClientTest {
             assertEquals("8.8.8.8", client.lookup("8.8.8.8").ip());
             assertEquals(2, client.lookupBatch(List.of("8.8.8.8", "10.0.0.1")).size());
         });
+    }
+
+    // A refusal by a supplied executor is that executor's own, passed on as it is.
+    @Test
+    void aSuppliedExecutorsRefusalIsPassedOnAndKeepsNoBatchSlot() {
+        ExecutorService pool = Executors.newCachedThreadPool();
+        AtomicBoolean refusing = new AtomicBoolean(true);
+        Executor picky = task -> {
+            if (refusing.getAndSet(false)) {
+                throw new RejectedExecutionException("full");
+            }
+            pool.execute(task);
+        };
+        try (InternetData client =
+                InternetData.builder().httpClient(origin()).executor(picky).concurrency(1).build()) {
+            assertThrows(RejectedExecutionException.class, () -> client.lookupBatch(List.of("8.8.8.8")));
+            assertTimeoutPreemptively(Duration.ofSeconds(10),
+                    () -> assertTrue(client.lookupBatch(List.of("1.1.1.1")).get("1.1.1.1").isSuccess()));
+        } finally {
+            pool.shutdownNow();
+        }
     }
 }

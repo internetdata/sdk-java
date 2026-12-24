@@ -705,7 +705,7 @@ public final class InternetData implements AutoCloseable {
             return CompletableFuture.completedFuture(failedChunk(chunk,
                     new InternetDataException(ErrorKind.NETWORK, "interrupted while starting a batch", e)));
         }
-        return async(() -> {
+        Supplier<Map<Key, BatchResult>> work = () -> {
             try {
                 Map<Key, BatchResult> answered = lookupChunk(chunk, wire, callRetries);
                 answered.forEach((key, answer) -> {
@@ -718,7 +718,14 @@ public final class InternetData implements AutoCloseable {
             } finally {
                 limit.release();
             }
-        });
+        };
+        try {
+            return async(work);
+        } catch (RuntimeException e) {
+            // A chunk the executor never took has nothing to give its slot back.
+            limit.release();
+            throw e;
+        }
     }
 
     // Work for this client's threads. Once close() has stopped its own pool, the JDK's refusal says
