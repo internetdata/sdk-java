@@ -39,13 +39,13 @@ import java.util.function.BiConsumer;
  * Sign a person in with OAuth, reached through {@link InternetData#oauth()}.
  *
  * <p>The device flow: a program running on the person's own machine has them approve it in a
- * browser and pick one of their API keys, instead of asking them to paste one. Every call takes the
- * program's client ID, issued on request through support@internetdata.io.
+ * browser and pick one of their API keys, instead of asking them to paste one. Only a client
+ * InternetData registered, such as its CLI, can use it.
  *
- * <p>The authorization code flow: an app that can take a browser redirect sends the person to
- * {@link #authorizationUrl} with a {@link #createPkce()} pair, then trades the code that comes back
- * with {@link #exchangeAuthorizationCode}. An app that cannot serve a Client ID Metadata Document gets its
- * client ID from {@link #register}.
+ * <p>The authorization code flow, for any other app: one that can take a browser redirect sends the
+ * person to {@link #authorizationUrl} with a {@link #createPkce()} pair, then trades the code that
+ * comes back with {@link #exchangeAuthorizationCode}. Its client ID is the https URL of a client
+ * metadata document it serves, or the ID that {@link #register} returns.
  *
  * <p>No request here carries the client's API key, and none needs one, so a client built without a
  * key works the same. A refusal from the authorization server is an {@link OauthException}; every
