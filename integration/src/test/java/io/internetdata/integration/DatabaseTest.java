@@ -37,15 +37,13 @@ import java.util.Optional;
  *
  * <p>The transfer is budgeted before it starts. {@code metadata} publishes a size per format, and
  * that size is checked against the ceiling below FIRST, so a mistaken database ID can never quietly
- * pull one of the multi-gigabyte databases through CI. The CI organization is licensed only for the
- * smallest published databases, but the ceiling does not depend on that staying true.
+ * pull one of the multi-gigabyte databases through CI, whatever the CI organization is licensed for.
  */
 class DatabaseTest {
     /**
-     * 8 MiB. The licensed databases here are a few hundred bytes to a few kilobytes and the
-     * production catalog reaches several gigabytes, so this sits three orders of magnitude above
-     * anything expected and three below anything alarming. Tripping it means the suite is pointed
-     * somewhere unintended, which is exactly when a transfer must not start.
+     * 8 MiB, far below the multi-gigabyte databases. The suite moves the first licensed database the
+     * listing names, and past this it is not moved: either the suite is pointed somewhere unintended
+     * or that database has outgrown CI.
      */
     private static final long CEILING = 8L * 1024 * 1024;
 

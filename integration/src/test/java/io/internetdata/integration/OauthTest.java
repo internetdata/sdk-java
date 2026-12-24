@@ -23,7 +23,7 @@ import java.util.Optional;
  * device authorization is started a run.
  */
 class OauthTest {
-    // The only client the server registers, already public in the CLI's source.
+    // A client the server registers, already public in the CLI's source.
     private static final String CLIENT_ID = "internetdata-cli";
     private static final String STAGING_CONSOLE = "https://app-staging.internetdata.io";
 

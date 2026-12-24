@@ -35,7 +35,8 @@ import java.util.Set;
  * <p>Nothing here pins a field COUNT or which plan answers which member. A plan is asserted as a
  * RELATION, a keyed answer serving a superset of the keyless one, so a pricing change stays a
  * pricing change instead of arriving as a red SDK build. The CI key's organization is on the free
- * plan, so the keyed tests ask as few as they can.
+ * plan, which answers the basics on its quota and refuses past it, and every CI run shares that
+ * quota, so the keyed tests ask as few as they can.
  */
 class LookupTest {
     @ParameterizedTest(name = "{0}")
