@@ -2,7 +2,7 @@ package io.internetdata.middleware;
 
 /**
  * A bound on a numeric member. Every side set must hold, so two of them are a range:
- * {@code Bound.gte(5).lt(100)}. A NaN limit is refused with an {@link IllegalArgumentException}
+ * {@code Bound.gte(5).andLt(100)}. A NaN limit is refused with an {@link IllegalArgumentException}
  * when the middleware is built.
  */
 public final class Bound {
@@ -38,7 +38,7 @@ public final class Bound {
         return new Bound(null, null, null, value);
     }
 
-    /** Narrows this bound, so {@code gte(5).lt(100)} is a range. */
+    /** Narrows this bound, so {@code gte(5).andLt(100)} is a range. */
     public Bound andGte(double value) {
         return new Bound(value, gt, lte, lt);
     }
