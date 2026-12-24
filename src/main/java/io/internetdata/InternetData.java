@@ -37,10 +37,12 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executor;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.ThreadFactory;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import javax.net.ssl.SSLContext;
@@ -306,7 +308,7 @@ public final class InternetData implements AutoCloseable {
     }
 
     public CompletableFuture<Result> myIpAsync(LookupOptions options) {
-        return CompletableFuture.supplyAsync(() -> myIp(options), executor);
+        return async(() -> myIp(options));
     }
 
     /** What this client's key is entitled to, with the client's defaults. */
@@ -344,7 +346,7 @@ public final class InternetData implements AutoCloseable {
     }
 
     public CompletableFuture<Entitlement> myEntitlementAsync(LookupOptions options) {
-        return CompletableFuture.supplyAsync(() -> myEntitlement(options), executor);
+        return async(() -> myEntitlement(options));
     }
 
     public CompletableFuture<Result> lookupAsync(String ip) {
@@ -352,7 +354,7 @@ public final class InternetData implements AutoCloseable {
     }
 
     public CompletableFuture<Result> lookupAsync(String ip, LookupOptions options) {
-        return CompletableFuture.supplyAsync(() -> lookup(ip, options), executor);
+        return async(() -> lookup(ip, options));
     }
 
     /** What every database says about one AS, with the client's defaults. */
@@ -383,7 +385,7 @@ public final class InternetData implements AutoCloseable {
     }
 
     public CompletableFuture<AsnResult> lookupAsnAsync(long asn, LookupOptions options) {
-        return CompletableFuture.supplyAsync(() -> lookupAsn(asn, options), executor);
+        return async(() -> lookupAsn(asn, options));
     }
 
     /** What every database says about one domain, with the client's defaults. */
@@ -414,7 +416,7 @@ public final class InternetData implements AutoCloseable {
     }
 
     public CompletableFuture<DomainResult> lookupDomainAsync(String domain, LookupOptions options) {
-        return CompletableFuture.supplyAsync(() -> lookupDomain(domain, options), executor);
+        return async(() -> lookupDomain(domain, options));
     }
 
     /** Look many addresses up concurrently, with the client's defaults. */
@@ -560,7 +562,7 @@ public final class InternetData implements AutoCloseable {
      */
     public CompletableFuture<LinkedHashMap<String, BatchResult>> lookupBatchAsync(
             Collection<String> ips, BatchOptions options) {
-        return CompletableFuture.supplyAsync(() -> lookupBatch(ips, options), executor);
+        return async(() -> lookupBatch(ips, options));
     }
 
     /**
@@ -588,7 +590,12 @@ public final class InternetData implements AutoCloseable {
         return oauth;
     }
 
-    /** Releases the thread pool this client created. A supplied executor is left alone. */
+    /**
+     * Releases the thread pool this client created. A supplied executor is left alone.
+     *
+     * <p>After it, a call that needs that pool, an {@code Async} one or a batch with an address to
+     * send, throws an {@link InternetDataException} saying the client is closed.
+     */
     @Override
     public void close() {
         if (ownedExecutor != null) {
@@ -698,7 +705,7 @@ public final class InternetData implements AutoCloseable {
             return CompletableFuture.completedFuture(failedChunk(chunk,
                     new InternetDataException(ErrorKind.NETWORK, "interrupted while starting a batch", e)));
         }
-        return CompletableFuture.supplyAsync(() -> {
+        return async(() -> {
             try {
                 Map<Key, BatchResult> answered = lookupChunk(chunk, wire, callRetries);
                 answered.forEach((key, answer) -> {
@@ -711,7 +718,20 @@ public final class InternetData implements AutoCloseable {
             } finally {
                 limit.release();
             }
-        }, executor);
+        });
+    }
+
+    // Work for this client's threads. Once close() has stopped its own pool, the JDK's refusal says
+    // nothing about why; a supplied executor's refusal is its own, and is passed on.
+    private <T> CompletableFuture<T> async(Supplier<T> work) {
+        try {
+            return CompletableFuture.supplyAsync(work, executor);
+        } catch (RejectedExecutionException e) {
+            if (ownedExecutor != null && ownedExecutor.isShutdown()) {
+                throw new InternetDataException(ErrorKind.BAD_REQUEST, "the client is closed", e);
+            }
+            throw e;
+        }
     }
 
     // A batch's answer for an address a lookup was already fetching. Should that lookup be
