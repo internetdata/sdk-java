@@ -129,7 +129,8 @@ public final class Options<R> {
      * as the API reads. One address is looked up with at most {@link
      * Core#MAX_AGENTS_PER_ADDRESS} crawler agents an hour: past those its lookup sends none, and a
      * request passes as a crawler only where the answer's {@code bot.verified} is true. {@link
-     * Lookup#isAgentWithheld()} says when a crawler's agent was not sent. The verdict
+     * Lookup#isAgentWithheld()} says when a crawler's agent was not sent: a condition on {@code
+     * user_agent} cannot match such a request, so to refuse it, check that in your own code. The verdict
      * needs a paid plan that includes it: once an agent was sent and a served answer carries no
      * verdict, that is reported once under {@link #onMissingField}. Off, no agent is sent, so the
      * client's cache keeps one entry per address rather than one per agent. A condition naming
