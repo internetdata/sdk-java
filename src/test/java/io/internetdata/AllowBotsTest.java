@@ -427,6 +427,67 @@ class AllowBotsTest {
         assertEquals(List.of(), problems);
     }
 
+    // An answer to a lookup sent without the agent has no user_agent, just as on a plan that does not
+    // include the verdict, so the lookup has to say which it was.
+    @Test
+    void anAgentPastTheBoundIsSaidToBeWithheld() {
+        StubHttpClient http = anyOrigin("spoofed", null);
+        Core<Req> core = refusingBots(http);
+        List<Boolean> said = new ArrayList<>();
+        for (int n = 1; n <= 5; n++) {
+            said.add(core.evaluate(new Req("66.249.66.1", crawler(n))).isAgentWithheld());
+        }
+        assertEquals(List.of(false, false, false, false, true), said);
+        assertEquals(null, sentAgent(http, http.calls.size() - 1));
+        assertFalse(core.evaluate(new Req("66.249.66.1", crawler(1))).isAgentWithheld(), "a known agent is sent");
+    }
+
+    @Test
+    void aNameCutOffTheAgentIsSaidToBeWithheldAndJudgedAsOneNamingNone() {
+        // A verified bot address, which lets a request past the bound through but never one that named none.
+        StubHttpClient http = anyOrigin("verified", "{\"verified\": true}");
+        Core<Req> core = refusingBots(http);
+
+        Lookup cut = core.evaluate(new Req("66.249.66.1", "a".repeat(1100) + " " + GOOGLEBOT));
+        assertTrue(cut.isAgentWithheld());
+        assertTrue(cut.isBlocked());
+        assertEquals(null, sentAgent(http, 0));
+
+        Lookup kept = core.evaluate(new Req("66.249.66.1", GOOGLEBOT + " " + "a".repeat(1100)));
+        assertFalse(kept.isAgentWithheld(), "cut, but its name is sent");
+        assertEquals(1024, sentAgent(http, 1).length());
+    }
+
+    @Test
+    void aFailedLookupStillSaysItsAgentWasWithheld() {
+        StubHttpClient http = StubHttpClient.responding(ip -> new StubHttpClient.Route(400, "{\"error\":\"no\"}", Map.of()));
+        Core<Req> core = refusingBots(http);
+        List<Boolean> said = new ArrayList<>();
+        for (int n = 1; n <= 5; n++) {
+            Lookup lookup = core.evaluate(new Req("66.249.66.1", crawler(n)));
+            assertTrue(lookup.error().isPresent());
+            said.add(lookup.isAgentWithheld());
+        }
+        assertEquals(List.of(false, false, false, false, true), said);
+        assertTrue(core.evaluate(new Req("66.249.66.2", "a".repeat(1100) + " " + GOOGLEBOT)).isAgentWithheld());
+    }
+
+    @Test
+    void nothingIsSaidToBeWithheldWhereThereWasNothingToSend() {
+        String late = "a".repeat(1100) + " " + GOOGLEBOT;
+        Core<Req> on = refusingBots(anyOrigin("verified", null));
+        for (String agent : new String[] {CHROME, CHROME + " " + "a".repeat(1100), "", null}) {
+            assertFalse(on.evaluate(new Req("66.249.66.1", agent)).isAgentWithheld(), String.valueOf(agent));
+        }
+        Core<Req> off = core(anyOrigin("verified", null), new Options<Req>());
+        for (String agent : new String[] {GOOGLEBOT, late}) {
+            for (String ip : List.of("10.0.0.1", "example.com")) {
+                assertFalse(on.evaluate(new Req(ip, agent)).isAgentWithheld(), ip);
+            }
+            assertFalse(off.evaluate(new Req("66.249.66.1", agent)).isAgentWithheld(), "allowBots off");
+        }
+    }
+
     @Test
     void allowBotsWithoutAHeaderReaderIsRefusedAtConstruction() {
         Options<Req> options = new Options<Req>().allowBots(true).client(InternetData.create());

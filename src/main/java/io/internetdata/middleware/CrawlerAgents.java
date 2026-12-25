@@ -91,6 +91,16 @@ final class CrawlerAgents {
         return claim[0];
     }
 
+    /**
+     * Whether the cut took the crawler's name out of a public address's agent, which then goes unsent
+     * and claims nothing, as one naming no crawler.
+     */
+    boolean nameCutOff(String ip, String sent) {
+        String header = asRead(sent);
+        return header != null && header.length() < sent.length() && !Core.namesCrawler(header)
+                && Core.namesCrawler(sent) && publicAddress(ip) != null;
+    }
+
     // What the API reads of an agent: its first AGENT_BYTES of UTF-8, cut between two characters.
     // Sent whole, a long one made a URL too long to be served, so the lookup failed and the request
     // was let through.

@@ -182,8 +182,11 @@ public final class Core<R> {
                     + "edge's header.");
         }
 
-        CrawlerAgents.Claim claim = agents == null ? null : agents.claim(ip, userAgentOf.apply(request));
+        String header = agents == null ? null : userAgentOf.apply(request);
+        CrawlerAgents.Claim claim = agents == null ? null : agents.claim(ip, header);
         String agent = claim == null ? null : claim.agent();
+        // A crawler's agent this lookup goes without: past the address's bound, or cut before the name.
+        boolean withheld = claim != null ? agent == null : agents != null && agents.nameCutOff(ip, header);
         LookupOptions perCall = agent != null
                 ? new LookupOptions().retries(options.retries).requestTimeout(options.timeout).userAgent(agent)
                 : lookupOptions;
@@ -192,7 +195,7 @@ public final class Core<R> {
             result = client.lookup(ip, perCall);
         } catch (InternetDataException e) {
             logFailure(e);
-            return new Lookup(options.failClosed, ip, null, e);
+            return new Lookup(options.failClosed, ip, null, e, withheld);
         }
         if (condition != null) {
             // A request that sent no agent has no verdict to lack, whatever the plan serves.
@@ -209,7 +212,7 @@ public final class Core<R> {
                 : result.userAgent().map(UserAgentVerdict::getVerdict)
                         .map(UserAgentVerdict.VerdictEnum.VERIFIED::equals).orElse(false));
         return new Lookup(condition != null && !verified && Condition.matches(condition, result),
-                ip, result, null);
+                ip, result, null, withheld);
     }
 
     // A peer can read off a socket with its zone (RFC 4007), which names an interface on this host and
