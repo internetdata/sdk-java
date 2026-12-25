@@ -28,6 +28,7 @@ What each release changed for you, newest first. Each line is a commit's summary
 - Middleware: allowBots sends the User-Agent of 14 more named crawlers ([`52b2449`](https://github.com/internetdata/sdk-java/commit/52b24490206770fcd1e274999005361542976dde))
 - Middleware: allowBots sends the User-Agent of 8 more named crawlers ([`f997fa4`](https://github.com/internetdata/sdk-java/commit/f997fa4f6f15f9540787f3e3d4ad1e0f21534774))
 - Middleware: a failed lookup and a missing key are logged ([`d075378`](https://github.com/internetdata/sdk-java/commit/d0753788108047461d902618a19fa3e0c6ae4961))
+- Middleware: say when a crawler's agent was withheld from the lookup ([`5331c5d`](https://github.com/internetdata/sdk-java/commit/5331c5da59ec9e0057d7a8b641a16ee721e4c5e8))
 
 ### Fixes
 
@@ -55,6 +56,7 @@ What each release changed for you, newest first. Each line is a commit's summary
 - A closed client says it is closed ([`03d5e8b`](https://github.com/internetdata/sdk-java/commit/03d5e8b101e4c06276d892b1e6b95d92abb34620))
 - A batch the executor refuses no longer uses up a concurrency slot ([`587c977`](https://github.com/internetdata/sdk-java/commit/587c97754d4bbe14f6eab13d27d535a3d7d95206))
 - A base URL that cannot be read keeps its login out of the error ([`138d075`](https://github.com/internetdata/sdk-java/commit/138d075edba2a29626e4ff8f1d2144337cf44ed9))
+- Middleware: recognize seven more crawlers ([`086c7f2`](https://github.com/internetdata/sdk-java/commit/086c7f25907db745facca867cd416bb779a72878))
 
 ## 4.0.0 - 2026-12-01
 
