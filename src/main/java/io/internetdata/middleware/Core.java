@@ -153,7 +153,8 @@ public final class Core<R> {
      * a 429 with no answer) and a refused key ({@code unauthorized}, {@code forbidden}) at error
      * level, a {@code network}, {@code server_error} or {@code rate_limited} failure as a warning
      * through {@code onWarn}, each of the three on a minute of its own. A {@code bad_request} is not
-     * logged. What CAN throw is a misconfiguration - a condition naming a member the plan does not
+     * logged, but for a 404: the API answers no address with one, so the base URL names no lookup API,
+     * which is said at error level on the refused key's minute. What CAN throw is a misconfiguration - a condition naming a member the plan does not
      * serve, with {@code onMissingField} set to THROW.
      */
     public Lookup evaluate(R request) {
@@ -251,7 +252,7 @@ public final class Core<R> {
     }
 
     // Says what a failed lookup left unchecked. A bad_request is said nowhere, since a visitor can
-    // cause one, and only the quota's line holds the error's message.
+    // cause one, but for a 404, and only the quota's line holds the error's message.
     private void logFailure(InternetDataException error) {
         String kind = error.kind().name().toLowerCase(Locale.ROOT);
         String outcome = options.failClosed ? "refused" : "let through";
@@ -270,7 +271,15 @@ public final class Core<R> {
                             + " without being checked (logged at most once a minute).");
                 }
             }
-            default -> {
+            case BAD_REQUEST -> {
+                // The API answers no address with a 404, so this base URL is not the lookup API's and
+                // nobody is being checked. The URL is not repeated: it can hold a login.
+                if (error.statusCode().orElse(0) == 404 && due(refusedKeyLoggedAt)) {
+                    LOG.log(System.Logger.Level.ERROR, "internetdata: a lookup raised " + kind + " with a 404, "
+                            + "which the API answers no address with, so requests are not being checked. This "
+                            + "one was " + outcome + ", with nothing attached. Check the base URL (logged at most "
+                            + "once a minute).");
+                }
             }
         }
     }

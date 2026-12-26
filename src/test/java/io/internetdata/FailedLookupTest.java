@@ -25,6 +25,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.logging.Handler;
 import java.util.logging.Level;
 import java.util.logging.LogRecord;
@@ -91,11 +92,36 @@ class FailedLookupTest {
                         assertTrue(found.result().isEmpty(), why);
                         assertTrue(found.error().isPresent(), why);
                     }
-                    assertSaid(c.get("log"), failClosed, warnings, why);
+                    assertSaid(c.get("status").asInt(), c.get("log"), failClosed, warnings, why);
                 } finally {
                     server.stop(0);
                 }
             }
+        }
+    }
+
+    // One clock for both, so a site is told once a minute that nobody is being checked.
+    @Test
+    void aWrongBaseUrlSharesTheRefusedKeysMinute() throws IOException {
+        AtomicInteger asked = new AtomicInteger();
+        HttpServer server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
+        server.createContext("/", exchange -> {
+            exchange.sendResponseHeaders(asked.getAndIncrement() == 0 ? 404 : 401, -1);
+            exchange.close();
+        });
+        server.start();
+        try {
+            List<String> warnings = new ArrayList<>();
+            Core<String> core = core(server.getAddress().getPort(), false, warnings);
+            core.evaluate("146.70.116.1");
+            core.evaluate("146.70.116.2");
+
+            assertEquals(2, asked.get());
+            assertEquals(1, logged.size(), "one line for the two");
+            assertEquals(notTheApi("let through"), logged.get(0).getMessage());
+            assertEquals(List.of(), warnings);
+        } finally {
+            server.stop(0);
         }
     }
 
@@ -150,7 +176,7 @@ class FailedLookupTest {
         assertEquals(List.of(), warnings);
     }
 
-    private void assertSaid(JsonNode log, boolean failClosed, List<String> warnings, String why) {
+    private void assertSaid(int status, JsonNode log, boolean failClosed, List<String> warnings, String why) {
         String outcome = failClosed ? "refused" : "let through";
         if (log.isNull()) {
             assertEquals(List.of(), warnings, why);
@@ -164,14 +190,21 @@ class FailedLookupTest {
             assertEquals(List.of(), warnings, why);
             assertEquals(1, logged.size(), why);
             assertEquals(Level.SEVERE, logged.get(0).getLevel(), why);
-            assertEquals("internetdata: a lookup raised " + kind + ": the API refused this API key, so requests "
-                    + "are not being checked. This one was " + outcome + ", with nothing attached. Set a key that "
-                    + "works (logged at most once a minute).", logged.get(0).getMessage(), why);
+            assertEquals(status == 404 ? notTheApi(outcome) : "internetdata: a lookup raised " + kind
+                    + ": the API refused this API key, so requests are not being checked. This one was " + outcome
+                    + ", with nothing attached. Set a key that works (logged at most once a minute).",
+                    logged.get(0).getMessage(), why);
         } else {
             assertEquals("warn", log.get("level").asText(), why);
             assertEquals(List.of(), logged, why);
             assertEquals(List.of(warning(kind, outcome)), warnings, why);
         }
+    }
+
+    private static String notTheApi(String outcome) {
+        return "internetdata: a lookup raised bad_request with a 404, which the API answers no address with, so "
+                + "requests are not being checked. This one was " + outcome + ", with nothing attached. Check the "
+                + "base URL (logged at most once a minute).";
     }
 
     private static String warning(String kind, String outcome) {
