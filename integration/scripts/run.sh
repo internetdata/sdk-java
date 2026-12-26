@@ -10,7 +10,8 @@
 # Maven runs from PATH when there is one and in the official image otherwise, so
 # this is the same entry point on CI and on a box with no JDK.
 #
-# Two conditions make the run meaningless rather than failing, and each one skips
+# A registry that cannot be asked fails the run: nothing would be checked. Two
+# conditions make the run meaningless rather than failing, and each one skips
 # with a reason instead:
 #
 #   1. Nothing published satisfies the range the pom requires. Before the first
@@ -77,13 +78,23 @@ function requiredRange() {
 
 # Every release the registry serves that satisfies the range, ascending. A
 # groupId that has never been published answers 404, and so does one whose
-# metadata is not up yet; both mean the same thing here.
+# metadata is not up yet; both mean the same thing here. Anything else but the
+# metadata is a registry that did not answer the question.
 function publishedVersions() {
-    local range="$1" metadata lower upper version out=""
-    metadata="$(curl -fsS \
-        "${CENTRAL_BASE_URL}/${GROUP//.//}/${ARTIFACT}/maven-metadata.xml" 2>/dev/null || true)"
-    if [ -z "$metadata" ] ; then
+    local range="$1" url answer status metadata lower upper version out=""
+    url="${CENTRAL_BASE_URL}/${GROUP//.//}/${ARTIFACT}/maven-metadata.xml"
+    if ! answer="$(curl -sS --retry 3 --max-time 60 -w '\n%{http_code}' "$url")" ; then
+        echo "==> FAILED: could not reach ${url}" >&2
+        exit 1
+    fi
+    status="${answer##*$'\n'}"
+    metadata="${answer%$'\n'*}"
+    if [ "$status" = 404 ] ; then
         return 0
+    fi
+    if [ "$status" != 200 ] || [[ "$metadata" != *"<metadata"* ]] ; then
+        echo "==> FAILED: ${url} answered ${status} with no artifact metadata" >&2
+        exit 1
     fi
     lower="$(rangeBound "$range" 1)"
     upper="$(rangeBound "$range" 2)"
