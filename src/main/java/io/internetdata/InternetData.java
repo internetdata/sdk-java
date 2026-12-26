@@ -168,7 +168,8 @@ public final class InternetData implements AutoCloseable {
      *     the same kind.
      * @throws InternetDataException {@link ErrorKind#BAD_REQUEST}, before anything is sent, for a
      *     string that is not an IP address: look up an AS with {@link #lookupAsn(long)}, and a domain
-     *     with {@link #lookupDomain(String)}.
+     *     with {@link #lookupDomain(String)}. An IPv4 address with a leading zero is refused too. The
+     *     message holds none of the string, which a visitor may have written.
      */
     public Result lookup(String ip, LookupOptions options) {
         Objects.requireNonNull(ip, "ip");
@@ -179,8 +180,8 @@ public final class InternetData implements AutoCloseable {
         if (!Bogon.isAddress(carried)) {
             // The API answers an AS or a domain at this path too, as an answer this call cannot
             // read, so one sent here would come back as three retried SERVER_ERRORs.
-            throw new InternetDataException(ErrorKind.BAD_REQUEST, "'" + ip
-                    + "' is not an IP address: look up an AS with lookupAsn, and a domain with lookupDomain");
+            throw new InternetDataException(ErrorKind.BAD_REQUEST,
+                    "not an IP address: look up an AS with lookupAsn, and a domain with lookupDomain");
         }
         if (Bogon.isBogon(carried)) {
             // Answered here, so it carries no user agent verdict and sends nothing.

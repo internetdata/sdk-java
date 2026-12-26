@@ -3,6 +3,7 @@ package io.internetdata;
 import java.math.BigInteger;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.regex.Pattern;
 
 /**
  * The bogon predicate, standing on its own for code that has no client to hand.
@@ -13,6 +14,8 @@ import java.util.List;
  */
 public final class Bogon {
     private Bogon() {}
+
+    private static final Pattern LEADING_ZERO = Pattern.compile("(^|\\.)0[0-9]");
 
     /**
      * Whether an address is a bogon: private, loopback, link-local, documentation, multicast or
@@ -38,12 +41,18 @@ public final class Bogon {
         return a != null && contains(V4, a);
     }
 
-    /** Whether a string is an IPv4 or IPv6 address, as the bogon check reads one, its zone aside. */
+    /**
+     * Whether a string is an address a lookup can ask about: IPv4 with no leading zero, which the API
+     * refuses, or any spelling of IPv6, its zone aside.
+     */
     static boolean isAddress(String ip) {
         if (ip == null) {
             return false;
         }
-        return ip.indexOf(':') >= 0 ? parseV6(withoutZone(ip)) != null : parseV4(ip) != null;
+        if (ip.indexOf(':') >= 0) {
+            return parseV6(withoutZone(ip)) != null;
+        }
+        return parseV4(ip) != null && !LEADING_ZERO.matcher(ip).find();
     }
 
     // An IPv6 address's zone (RFC 4007), the "%eth0" of "fe80::1%eth0", names an interface on the
