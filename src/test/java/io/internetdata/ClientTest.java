@@ -581,6 +581,10 @@ class ClientTest {
             assertEquals(4, http.calls.size(), "every address is looked up");
             assertTrue(client.lookupBatch(List.of("1.1.1.1", "notanip")).get("notanip").error().isPresent());
             assertEquals(List.of("notanip"), http.batchIps, "a batch sends what the cache lacks, as given");
+            // Its digits read as private space, and it is still no address: sent, not answered here.
+            assertFalse(client.lookupBatch(List.of("010.8.8.8")).get("010.8.8.8").result()
+                    .map(Result::isBogon).orElse(false));
+            assertEquals(List.of("notanip", "010.8.8.8"), http.batchIps);
         }
     }
 

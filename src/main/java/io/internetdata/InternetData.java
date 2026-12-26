@@ -489,7 +489,8 @@ public final class InternetData implements AutoCloseable {
         Map<Key, CompletableFuture<Result>> joined = new LinkedHashMap<>();
         Map<Key, CompletableFuture<Result>> boarded = new HashMap<>();
         for (Key key : unique) {
-            if (Bogon.isBogon(key.ip())) {
+            // What is no address is sent, so the API's refusal comes back under it.
+            if (Bogon.isAddress(key.ip()) && Bogon.isBogon(key.ip())) {
                 answers.put(key, BatchResult.found(Result.bogon(key.ip())));
                 continue;
             }
