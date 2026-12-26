@@ -963,6 +963,10 @@ public final class InternetData implements AutoCloseable {
                 throw new IllegalArgumentException(
                         "baseUrl must be an http or https URL with a host, such as " + DEFAULT_BASE_URL);
             }
+            // The JDK accepts one, and fails only once a request is sent.
+            if (uri.getPort() > 0xffff) {
+                throw new IllegalArgumentException("baseUrl's port is past 65535");
+            }
             return baseUrl;
         }
 

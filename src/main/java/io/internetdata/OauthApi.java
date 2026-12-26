@@ -34,6 +34,7 @@ import java.util.Objects;
 import java.util.StringJoiner;
 import java.util.concurrent.TimeUnit;
 import java.util.function.BiConsumer;
+import java.util.regex.Pattern;
 
 /**
  * Sign a person in with OAuth, reached through {@link InternetData#oauth()}.
@@ -56,6 +57,7 @@ public final class OauthApi {
     private static final SecureRandom RANDOM = new SecureRandom();
     private static final Base64.Encoder BASE64URL = Base64.getUrlEncoder().withoutPadding();
     private static final char[] HEX = "0123456789ABCDEF".toCharArray();
+    private static final Pattern LOGIN = Pattern.compile("(?i)^(https?://)[^/?#]*@");
 
     private static final List<String> METADATA_REQUIRED =
             List.of("issuer", "authorization_endpoint", "token_endpoint");
@@ -238,7 +240,7 @@ public final class OauthApi {
      * {@code error}.
      *
      * <p>Every value is percent-encoded over UTF-8 with only A-Z a-z 0-9 - . _ ~ left literal, so a
-     * space is %20 and never +.
+     * space is %20 and never +. A user and password in the base URL are left out.
      *
      * @throws IllegalArgumentException for a required value that is empty, or not valid UTF-16
      */
@@ -256,7 +258,8 @@ public final class OauthApi {
         putIfGiven(params, "resource", options.resourceOrNull());
         StringJoiner query = new StringJoiner("&");
         params.forEach((name, value) -> query.add(name + "=" + percentEncode(name, value)));
-        return baseUrl + "/oauth/authorize?" + query;
+        // A login in the base URL is this program's, never for a link a browser opens.
+        return LOGIN.matcher(baseUrl).replaceFirst("$1") + "/oauth/authorize?" + query;
     }
 
     /** A fresh PKCE pair for one sign-in, from 32 bytes of {@link SecureRandom}. */

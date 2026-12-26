@@ -1,0 +1,91 @@
+package io.internetdata;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+
+import com.sun.net.httpserver.HttpServer;
+import org.junit.jupiter.api.Test;
+
+import java.io.IOException;
+import java.io.PrintWriter;
+import java.io.StringWriter;
+import java.net.InetAddress;
+import java.net.InetSocketAddress;
+import java.net.ServerSocket;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
+
+/** A user and password in the base URL stay out of what the SDK prints and out of a browser's link. */
+class LoginInBaseUrlTest {
+    // Calls carry on as they did: the JDK sends no Authorization for them.
+    @Test
+    void theLinkForABrowserCarriesNoLogin() {
+        for (String base : List.of("https://user:hunter2@login.example.com",
+                "https://user:hunter2@login.example.com:8443/api", "https://hunter2@login.example.com",
+                "https://user:hunter2%40x@login.example.com/", "HTTPS://user:hun@ter2@login.example.com")) {
+            try (InternetData client = InternetData.builder().baseUrl(base).build()) {
+                String url = client.oauth().authorizationUrl("app", "http://127.0.0.1/cb", "challenge");
+                assertFalse(url.contains("hunter2") || url.contains("hun@") || url.contains("user:"), url);
+                assertFalse(url.substring(0, url.indexOf('?')).contains("@"), url);
+            } catch (IllegalArgumentException refused) {
+                assertFalse(refused.getMessage().contains("hunter2") || refused.getMessage().contains("ter2"),
+                        refused.getMessage());
+            }
+        }
+        try (InternetData client = InternetData.builder().baseUrl("https://user:hunter2@login.example.com:8443/api")
+                .build()) {
+            assertEquals("https://login.example.com:8443/api/oauth/authorize?response_type=code&client_id=app"
+                    + "&redirect_uri=http%3A%2F%2F127.0.0.1%2Fcb&code_challenge=challenge&code_challenge_method=S256",
+                    client.oauth().authorizationUrl("app", "http://127.0.0.1/cb", "challenge"));
+        }
+    }
+
+    @Test
+    void aFailingCallPrintsNoLogin() throws IOException {
+        int closed;
+        try (ServerSocket socket = new ServerSocket(0, 0, InetAddress.getLoopbackAddress())) {
+            closed = socket.getLocalPort();
+        }
+        List<String> sent = new CopyOnWriteArrayList<>();
+        HttpServer api = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
+        api.createContext("/", exchange -> {
+            sent.add(String.valueOf(exchange.getRequestHeaders().getFirst("Authorization")));
+            exchange.sendResponseHeaders(503, -1);
+            exchange.close();
+        });
+        api.start();
+        List<String> problems = new ArrayList<>();
+        try {
+            for (int port : new int[] {closed, api.getAddress().getPort()}) {
+                try (InternetData client = InternetData.builder()
+                        .baseUrl("http://user:hunter2@127.0.0.1:" + port).retries(0).build()) {
+                    for (Runnable call : List.<Runnable>of(() -> client.lookup("8.8.8.8"), () -> client.lookupAsn(9009),
+                            () -> client.database().list(), () -> client.database().downloadUrl("a", DatabaseFormat.MMDB),
+                            () -> client.oauth().metadata(), () -> client.oauth().revoke("app", "token"),
+                            () -> client.lookupBatch(List.of("8.8.8.8")).get("8.8.8.8").orElseThrow())) {
+                        InternetDataException e = assertThrows(InternetDataException.class, call::run);
+                        StringWriter trace = new StringWriter();
+                        e.printStackTrace(new PrintWriter(trace));
+                        if (trace.toString().contains("hunter2")) {
+                            problems.add(trace.toString());
+                        }
+                    }
+                }
+            }
+        } finally {
+            api.stop(0);
+        }
+        assertEquals(List.of(), problems);
+        assertEquals(List.of("null", "null", "null", "null", "null", "null", "null"), sent,
+                "the JDK sends no login from a URL");
+    }
+
+    @Test
+    void aPortPast65535IsRefusedWhereItIsSet() {
+        IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
+                () -> InternetData.builder().baseUrl("http://user:hunter2@localhost:80800"));
+        assertFalse(e.getMessage().contains("hunter2"), e.getMessage());
+    }
+}
