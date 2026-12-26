@@ -28,6 +28,11 @@ final class Served {
 
     private Served() {}
 
+    // One value as the wire writes it, such as a generated vocabulary's text.
+    static Object value(Object model) {
+        return MAPPER.convertValue(model, Object.class);
+    }
+
     @SuppressWarnings("unchecked")
     static Map<String, Object> of(Result result) {
         return (Map<String, Object>) present(MAPPER.convertValue(result.raw(), Map.class));

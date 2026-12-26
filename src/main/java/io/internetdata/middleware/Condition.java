@@ -1,6 +1,7 @@
 package io.internetdata.middleware;
 
 import io.internetdata.Result;
+import io.internetdata.model.LookupResponse;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -28,8 +29,9 @@ import java.util.Set;
  * Apple's service for iPhone and Mac users, whose addresses are often seen as both. To act on either
  * yet let them in, decide in your own code, on {@code isRelay()} first.
  *
- * <p>A value may be a scalar (equality, strings without regard to case), a {@link Collection}
- * meaning any-of, a {@link Bound} comparing a number, or a nested condition. Against a member the
+ * <p>A value may be a scalar (a string, compared without regard to case, a number, a boolean or a
+ * value the API's models name, such as {@code UserAgentVerdict.VerdictEnum.SPOOFED}), a {@link
+ * Collection} meaning any-of, a {@link Bound} comparing a number, or a nested condition. Against a member the
  * answer holds as a list ({@code web}'s rows, {@code pubproxy.protocols}) a value matches when any
  * one element matches it, so {@code Map.of("web", Map.of("port", 443))} needs a row on port 443,
  * and every member of a nested condition has to match that same row. A member set to
@@ -79,8 +81,9 @@ public final class Condition {
     }
 
     /**
-     * Refuse a condition that constrains nothing, holds a {@link Bound} with a NaN limit, or writes a
-     * bound as a plain map.
+     * Refuse a condition that constrains nothing, holds a {@link Bound} with a NaN limit, writes a
+     * bound as a plain map, or holds a value of a type no answer can be compared with, such as an
+     * array.
      *
      * <p>Ignoring {@code false} means {@code {"is_vpn": false}} and an empty map have no terms left
      * to satisfy, so they would match every answer and block all traffic. Nobody writes that on
@@ -89,7 +92,7 @@ public final class Condition {
      * <p>Every comparison with NaN is false, so a NaN limit made a bound hold for every answer
      * carrying the member, or for none. A map such as {@code {"gte": 5}} reads as a nested condition
      * on a member named {@code gte}, which no answer holds, so it never matched: write it as {@code
-     * Bound.gte(5)}. Both refusals name the member's path.
+     * Bound.gte(5)}. These refusals and a value's name the member's path.
      */
     public static void validate(List<Map<String, Object>> conditions) {
         if (conditions == null) {
@@ -102,11 +105,11 @@ public final class Condition {
                                 + "block every request; a member set to false or null is ignored, "
                                 + "so state the positive signals you act on");
             }
-            refuseUnusableBounds(one, "");
+            refuseUnusable(one, "");
         }
     }
 
-    private static void refuseUnusableBounds(Object condition, String path) {
+    private static void refuseUnusable(Object condition, String path) {
         if (condition instanceof Bound bound) {
             String side = bound.nanSide();
             if (side != null) {
@@ -123,14 +126,34 @@ public final class Condition {
                                 + "Bound.gte(5)");
             }
             for (Map.Entry<?, ?> entry : map.entrySet()) {
-                refuseUnusableBounds(entry.getValue(), path.isEmpty() ? String.valueOf(entry.getKey())
+                refuseUnusable(entry.getValue(), path.isEmpty() ? String.valueOf(entry.getKey())
                         : path + "." + entry.getKey());
             }
         } else if (condition instanceof Collection<?> anyOf) {
             for (Object entry : anyOf) {
-                refuseUnusableBounds(entry, path);
+                refuseUnusable(entry, path);
             }
+        } else if (condition != null && !isComparable(wireValue(condition))) {
+            throw new IllegalArgumentException(
+                    "internetdata: block condition " + path + " is a " + condition.getClass().getSimpleName()
+                            + ", which no answer can match; use a string, a number, a boolean, a Bound, a "
+                            + "collection (any of) or a nested map");
         }
+    }
+
+    // What an answer can hold, once a generated value is read as its text.
+    private static boolean isComparable(Object want) {
+        return want instanceof String || want instanceof Boolean
+                || want instanceof Number number && !Double.isNaN(number.doubleValue());
+    }
+
+    // A value the API's models name, such as VerdictEnum.SPOOFED, is the text the API serves for it.
+    private static Object wireValue(Object want) {
+        if (want.getClass().getPackageName().equals(LookupResponse.class.getPackageName())
+                && Served.value(want) instanceof String text) {
+            return text;
+        }
+        return want;
     }
 
     // A map of nothing but bound operators names no member any answer holds.
@@ -242,7 +265,8 @@ public final class Condition {
         }
         if (want instanceof Collection<?> anyOf) {
             for (Object entry : anyOf) {
-                if (matchesValue(entry, got)) {
+                // An entry that names nothing is ignored, as such a member is.
+                if (constraintCount(entry) > 0 && matchesValue(entry, got)) {
                     return true;
                 }
             }
@@ -253,7 +277,7 @@ public final class Condition {
             Map<String, Object> typed = (Map<String, Object>) nested;
             return matchesObject(typed, got);
         }
-        if (want instanceof String text) {
+        if (want != null && wireValue(want) instanceof String text) {
             // Providers are lowercase slugs and countries uppercase codes on the wire, and a caller
             // should not have to know which, so a string compares without case.
             return got instanceof String other
