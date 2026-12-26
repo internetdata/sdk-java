@@ -202,7 +202,7 @@ public final class InternetData implements AutoCloseable {
                 // the board, so a miss here with nothing on the board means nobody is asking.
                 Result hit = cache.getIfPresent(key);
                 if (hit != null) {
-                    return CappedAnswerException.check(hit);
+                    return CappedAnswerException.check(copyOf(hit));
                 }
                 flight = flights.get(key);
                 if (flight == null) {
@@ -212,7 +212,7 @@ public final class InternetData implements AutoCloseable {
                 }
             }
             try {
-                return await(flight);
+                return copyOf(await(flight));
             } catch (CancellationException e) {
                 // The call that led it was interrupted, which is no answer for this one: ask again.
             }
@@ -220,11 +220,16 @@ public final class InternetData implements AutoCloseable {
         try {
             Result result = fetch(key, options);
             land(key, led, result, null);
-            return result;
+            return copyOf(result);
         } catch (RuntimeException | Error e) {
             land(key, led, null, e);
             throw e;
         }
+    }
+
+    // An answer the cache holds is never handed to a caller itself.
+    private Result copyOf(Result kept) {
+        return kept.copy(api.getObjectMapper());
     }
 
     // One GET for one address and agent, cached once it answers, a capped answer too: it raises
@@ -235,6 +240,8 @@ public final class InternetData implements AutoCloseable {
                 () -> Result.of(Wire.answer(wire.lookupIpWithHttpInfo(key.ip(), null), "lookup answer")));
         if (cache != null) {
             cache.put(key, result);
+            CappedAnswerException.check(copyOf(result));
+            return result;
         }
         return CappedAnswerException.check(result);
     }
@@ -524,7 +531,8 @@ public final class InternetData implements AutoCloseable {
         joined.forEach((key, flight) -> answers.put(key, awaitForBatch(key, flight, options)));
         LinkedHashMap<String, BatchResult> out = new LinkedHashMap<>();
         for (String ip : asked) {
-            out.put(ip, answers.get(keyOf.get(ip)));
+            BatchResult answer = answers.get(keyOf.get(ip));
+            out.put(ip, cache == null ? answer : copyOf(answer));
         }
         return out;
     }
@@ -805,6 +813,13 @@ public final class InternetData implements AutoCloseable {
                     ErrorKind.SERVER_ERROR, "the batch answer did not include " + ip, 200, null, null)));
         }
         return out;
+    }
+
+    private BatchResult copyOf(BatchResult kept) {
+        if (kept.error().orElse(null) instanceof CappedAnswerException.ForAddress capped) {
+            return BatchResult.failed(new CappedAnswerException.ForAddress(copyOf(capped.result())));
+        }
+        return kept.result().map(result -> BatchResult.found(copyOf(result))).orElse(kept);
     }
 
     // An entry's outcome: its answer, or the capped answer's error, as a failing address's is.

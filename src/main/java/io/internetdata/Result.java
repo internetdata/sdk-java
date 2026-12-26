@@ -1,5 +1,7 @@
 package io.internetdata;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+
 import io.internetdata.model.AbuseContact;
 import io.internetdata.model.Asn;
 import io.internetdata.model.BitTorrentDetail;
@@ -58,6 +60,13 @@ public final class Result {
 
     static Result of(LookupResponse body) {
         return new Result(body);
+    }
+
+    // What a cache hands out: the answer's objects are mutable, so a caller changing one in the cached
+    // answer itself would change every later caller's. Read back by the client's own mapper, which
+    // leaves what was left out as absent.
+    Result copy(ObjectMapper mapper) {
+        return new Result(mapper.convertValue(raw, LookupResponse.class));
     }
 
     /**
