@@ -101,6 +101,7 @@ public final class InternetData implements AutoCloseable {
         this.api = new ApiClient(new FixedHttpClientBuilder(http),
                 RequiredMembers.configure(ApiClient.createDefaultObjectMapper()), b.baseUrl);
         api.setReadTimeout(b.requestTimeout);
+        api.setResponseInterceptor(response -> Wire.ANSWERED.set(response.statusCode()));
         if (b.apiKey != null) {
             // The `native` generator emits no auth plumbing at all, so the key goes on by hand.
             // Skipped entirely without one: `Authorization: Bearer ` with nothing after it reads
@@ -679,6 +680,7 @@ public final class InternetData implements AutoCloseable {
         ApiClient scoped = new ApiClient(new FixedHttpClientBuilder(api.getHttpClient()),
                 api.getObjectMapper(), api.getBaseUri());
         scoped.setReadTimeout(ownTimeout ? perCall : requestTimeout);
+        scoped.setResponseInterceptor(api.getResponseInterceptor());
         Consumer<HttpRequest.Builder> key = api.getRequestInterceptor();
         if (agent == null) {
             scoped.setRequestInterceptor(key);

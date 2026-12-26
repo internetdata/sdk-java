@@ -26,6 +26,9 @@ final class Wire {
     private Wire() {}
 
     private static final ObjectMapper MAPPER = new ObjectMapper();
+    // The status of this thread's last generated call, which the generated layer drops when a 2xx body
+    // is not what it reads. Each client's response interceptor sets it.
+    static final ThreadLocal<Integer> ANSWERED = ThreadLocal.withInitial(() -> 200);
     private static final Duration BACKOFF_BASE = Duration.ofMillis(200);
     private static final Duration BACKOFF_CAP = Duration.ofSeconds(8);
     // The longest Retry-After waited as given, 2^31 - 1 ms (~24.8 days). Past it the backoff runs
@@ -119,10 +122,10 @@ final class Wire {
         int status = e.getCode();
         // The generated layer decodes only once a 2xx has arrived, and drops its status when the body
         // is not the JSON it expects: a proxy's page, a cut-off body, an answer without a member it
-        // must carry. Every call it decodes answers 200.
+        // must carry.
         if (status == 0 && e.getCause() instanceof JsonProcessingException) {
             return new InternetDataException(ErrorKind.SERVER_ERROR,
-                    "the API did not answer with the JSON this call reads", 200, null, e.getCause());
+                    "the API did not answer with the JSON this call reads", ANSWERED.get(), null, e.getCause());
         }
         if (status == 0) {
             return new InternetDataException(ErrorKind.NETWORK, messageOf(e), null, null, e.getCause());
