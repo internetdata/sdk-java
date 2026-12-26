@@ -386,8 +386,9 @@ public final class Result {
 
     /**
      * Detail for {@link #isPlace()}: empty when it is false. Otherwise the place's category, name,
-     * brand, city, country, IATA code and confidence, and its own latitude and longitude, each
-     * {@code null} where the API does not know the point, never 0. On a paid plan that includes it.
+     * brand, city, region, country, IATA code and confidence, and its latitude and longitude, as exact
+     * as {@code coord_precision} says and each {@code null} for a place that moves, never 0. On a paid
+     * plan that includes it.
      */
     public Optional<PlaceDetail> place() {
         return Optional.ofNullable(raw.getPlace());
