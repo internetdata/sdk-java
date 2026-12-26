@@ -52,13 +52,13 @@ System.out.println(result.vpn().get().getProvider());     // the VPN service, on
 System.out.println(result.location().getCity());          // null on a plan that does not include it
 ```
 
-`isPlace()` (`is_place`) says on a paid plan whether the address's range serves a place, such as an airport, a hotel or a campus, and `place()` (`place`) names it on a paid plan that includes it: `getCategory()`, `getName()`, `getBrand()`, `getCity()`, `getRegion()`, `getCountry()`, `getIata()` and `getConfidence()`, and its `getLatitude()` and `getLongitude()`, as exact as `getCoordPrecision()` says (`place`, `address`, `postal_code` or `city`), which are `null` for a place that moves, never 0.
+`isPlace()` (`is_place`) says on a paid plan whether the address's range serves a place, such as an airport, a hotel or a campus, and `place()` (`place`) names it on a paid plan that includes it: `getCategory()`, `getName()`, `getBrand()`, `getCity()`, `getCountry()`, `getIata()` and `getConfidence()`, and the place's own `getLatitude()` and `getLongitude()`, which are `null` where the API does not know them, never 0.
 
 ```java
 Result result = client.lookup("37.218.227.5");
 System.out.println(result.isPlace());                             // Optional[true], on a paid plan
 System.out.println(result.place().get().getName());               // the place's name, on a paid plan that includes it
-System.out.println(result.place().get().getLatitude());           // a Double, or null for a place that moves
+System.out.println(result.place().get().getLatitude());           // a Double, or null where the place's point is not known
 ```
 
 ### AS numbers and domains
