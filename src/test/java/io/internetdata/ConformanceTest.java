@@ -757,9 +757,9 @@ class ConformanceTest {
     }
 
     /**
-     * An answer without {@code domains}, or with it null, reads it as null, and a range without a
-     * {@code domain} reads null too: never an empty list or an empty string. One served empty is
-     * empty.
+     * An answer without {@code domains} reads it as null, and a range without a {@code domain} reads
+     * null too: never an empty list or an empty string. One served empty is empty, and one served as
+     * null is no answer, since the spec allows none.
      */
     @Test
     void anIpRangesAnswerWithoutDomainsReadsThemAbsentNotEmpty() throws IOException {
@@ -776,7 +776,9 @@ class ConformanceTest {
             assertEquals(null, without.getDomains());
             assertEquals(Arrays.asList((String) null, null),
                     without.getRanges().stream().map(DomainIpRange::getDomain).toList());
-            assertEquals(null, client.lookupDomain("example.net").ipRanges().orElseThrow().getDomains());
+            InternetDataException refused = assertThrows(InternetDataException.class,
+                    () -> client.lookupDomain("example.net"));
+            assertEquals(ErrorKind.SERVER_ERROR, refused.kind());
             assertEquals(List.of(), client.lookupDomain("example.org").ipRanges().orElseThrow().getDomains());
         }
     }

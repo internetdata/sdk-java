@@ -69,6 +69,7 @@ import io.internetdata.model.HostedDomains;
 import io.internetdata.model.IspproxyDetail;
 import io.internetdata.model.Location;
 import io.internetdata.model.LookupResponse;
+import io.internetdata.model.PlaceDetail;
 import io.internetdata.model.ProxyDetail;
 import io.internetdata.model.PubproxyDetail;
 import io.internetdata.model.ReverseAsn;
@@ -81,6 +82,10 @@ import io.internetdata.model.WebDetail;
 import io.internetdata.model.Whois;
 
 import java.io.IOException;
+import java.lang.reflect.Field;
+import java.lang.reflect.Modifier;
+import java.lang.reflect.ParameterizedType;
+import java.lang.reflect.Type;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashSet;
@@ -90,7 +95,8 @@ import java.util.Set;
 
 /**
  * Refuses an answer without a member it must carry, or with a member of the wrong type, or holding
- * one the spec does not allow.
+ * one the spec does not allow. In a lookup answer that is any member sent as null but a place's
+ * latitude and longitude.
  *
  * <p>The generator starts every list member at an empty list and every other member at null, so
  * {@code {}} decoded as an empty catalog or no downloads (2.4.4, measured 2026-10-13), and an entry
@@ -186,6 +192,14 @@ final class RequiredMembers extends BeanDeserializerModifier {
                     "is_dns_resolver", "is_bittorrent", "company", "abuse"),
             Asn.class, List.of("type"));
 
+    /** The only members of a lookup answer the spec allows a null in, by model. */
+    static final Map<Class<?>, Set<String>> NULLABLE = Map.of(PlaceDetail.class, Set.of("latitude", "longitude"));
+
+    // Every model a lookup answer is made of, read off the models themselves, so one a re-pin adds is
+    // held to the same rule.
+    private static final Set<Class<?>> LOOKUP_MODELS =
+            modelsOf(LookupResponse.class, AsnLookupResponse.class, DomainLookupResponse.class);
+
     /**
      * The lookup answers, whose optional lists and maps a plan leaves out, and a domain's IP ranges,
      * whose {@code domains} an answer may leave out. The generator starts each at an empty one, so a
@@ -271,15 +285,41 @@ final class RequiredMembers extends BeanDeserializerModifier {
             }
         }
         List<String> members = MEMBERS.getOrDefault(model, List.of());
-        List<String> planMembers = PLAN_MEMBERS.getOrDefault(model, List.of());
+        // Read as a member left out, "vpn": null or a location's "city": null would be an answer.
+        Set<String> notNull = new HashSet<>(PLAN_MEMBERS.getOrDefault(model, List.of()));
+        if (LOOKUP_MODELS.contains(model)) {
+            for (BeanPropertyDefinition property : description.findProperties()) {
+                notNull.add(property.getName());
+            }
+            notNull.removeAll(NULLABLE.getOrDefault(model, Set.of()));
+        }
         Set<String> leftOut = new HashSet<>();
         if (ANSWERS.contains(model)) {
             leftOut.addAll(lists);
             leftOut.addAll(maps);
             leftOut.removeAll(members);
         }
-        return new Requiring(deserializer, members, planMembers, Set.copyOf(lists), Set.copyOf(maps),
+        return new Requiring(deserializer, members, Set.copyOf(notNull), Set.copyOf(lists), Set.copyOf(maps),
                 OBJECT_ROWS.get(model), Set.copyOf(leftOut), DAYS.getOrDefault(model, Set.of()));
+    }
+
+    private static Set<Class<?>> modelsOf(Class<?>... answers) {
+        Set<Class<?>> models = new HashSet<>();
+        List<Type> pending = new ArrayList<>(List.of(answers));
+        while (!pending.isEmpty()) {
+            Type type = pending.remove(pending.size() - 1);
+            if (type instanceof ParameterizedType generic) {
+                pending.addAll(List.of(generic.getActualTypeArguments()));
+            } else if (type instanceof Class<?> model && model.getPackageName().equals(answers[0].getPackageName())
+                    && !isVocabulary(model) && models.add(model)) {
+                for (Field field : model.getDeclaredFields()) {
+                    if (!Modifier.isStatic(field.getModifiers())) {
+                        pending.add(field.getGenericType());
+                    }
+                }
+            }
+        }
+        return models;
     }
 
     /**
@@ -297,18 +337,18 @@ final class RequiredMembers extends BeanDeserializerModifier {
 
     private static final class Requiring extends DelegatingDeserializer {
         private final List<String> members;
-        private final List<String> planMembers;
+        private final Set<String> notNull;
         private final Set<String> lists;
         private final Set<String> maps;
         private final String objectRows;
         private final Set<String> leftOut;
         private final Set<String> days;
 
-        Requiring(JsonDeserializer<?> delegate, List<String> members, List<String> planMembers, Set<String> lists,
+        Requiring(JsonDeserializer<?> delegate, List<String> members, Set<String> notNull, Set<String> lists,
                 Set<String> maps, String objectRows, Set<String> leftOut, Set<String> days) {
             super(delegate);
             this.members = members;
-            this.planMembers = planMembers;
+            this.notNull = notNull;
             this.lists = lists;
             this.maps = maps;
             this.objectRows = objectRows;
@@ -318,7 +358,7 @@ final class RequiredMembers extends BeanDeserializerModifier {
 
         @Override
         protected JsonDeserializer<?> newDelegatingInstance(JsonDeserializer<?> delegate) {
-            return new Requiring(delegate, members, planMembers, lists, maps, objectRows, leftOut, days);
+            return new Requiring(delegate, members, notNull, lists, maps, objectRows, leftOut, days);
         }
 
         @Override
@@ -333,7 +373,7 @@ final class RequiredMembers extends BeanDeserializerModifier {
                     return context.reportInputMismatch(this, "the answer has no %s", member);
                 }
             }
-            for (String member : planMembers) {
+            for (String member : notNull) {
                 if (tree.has(member) && tree.get(member).isNull()) {
                     return context.reportInputMismatch(this, "the answer's %s is null", member);
                 }
