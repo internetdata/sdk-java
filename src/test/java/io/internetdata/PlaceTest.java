@@ -96,14 +96,16 @@ class PlaceTest {
             assertEquals(true, result.isPlace().orElseThrow());
             PlaceDetail place = result.place().orElseThrow();
             assertEquals("airport", place.getCategory());
-            assertEquals("Heathrow Airport", place.getName());
+            assertEquals("London Heathrow Airport", place.getName());
             assertEquals("Heathrow Airport Holdings", place.getBrand());
-            assertEquals("West Drayton", place.getCity());
+            assertEquals("London", place.getCity());
+            assertEquals("England", place.getRegion());
+            assertEquals("place", place.getCoordPrecision());
             assertEquals("GB", place.getCountry());
             assertEquals("LHR", place.getIata());
             assertEquals("medium", place.getConfidence());
-            assertEquals(51.4775, place.getLatitude());
-            assertEquals(-0.46139, place.getLongitude());
+            assertEquals(51.472, place.getLatitude());
+            assertEquals(-0.46145, place.getLongitude());
             assertTrue(result.raw().getPlace().getLatitude() instanceof Double);
         }
     }
@@ -121,11 +123,13 @@ class PlaceTest {
             assertEquals(wire.get("brand").asText(), place.getBrand());
             assertEquals(wire.get("latitude").asDouble(), place.getLatitude());
             assertEquals(wire.get("longitude").asDouble(), place.getLongitude());
+            assertEquals(wire.get("coord_precision").asText(), place.getCoordPrecision());
             assertEquals(wire.get("city").asText(), place.getCity());
+            assertEquals(wire.get("region").asText(), place.getRegion());
             assertEquals(wire.get("country").asText(), place.getCountry());
             assertEquals(wire.get("iata").asText(), place.getIata());
             assertEquals(wire.get("confidence").asText(), place.getConfidence());
-            assertEquals(9, wire.size(), "a member the typed class does not read");
+            assertEquals(11, wire.size(), "a member the typed class does not read");
         }
     }
 
@@ -165,7 +169,7 @@ class PlaceTest {
             PlaceDetail place = client.lookup(IP).place().orElseThrow();
             assertNull(place.getLatitude());
             assertNull(place.getLongitude());
-            assertEquals("Heathrow Airport", place.getName());
+            assertEquals("London Heathrow Airport", place.getName());
         }
     }
 
