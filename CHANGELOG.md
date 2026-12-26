@@ -29,6 +29,7 @@ What each release changed for you, newest first. Each line is a commit's summary
 - Middleware: allowBots sends the User-Agent of 8 more named crawlers ([`f997fa4`](https://github.com/internetdata/sdk-java/commit/f997fa4f6f15f9540787f3e3d4ad1e0f21534774))
 - Middleware: a failed lookup and a missing key are logged ([`d075378`](https://github.com/internetdata/sdk-java/commit/d0753788108047461d902618a19fa3e0c6ae4961))
 - Middleware: say when a crawler's agent was withheld from the lookup ([`5331c5d`](https://github.com/internetdata/sdk-java/commit/5331c5da59ec9e0057d7a8b641a16ee721e4c5e8))
+- Spec 2026.12.25: a place's region, and what its coordinates point at ([`cf753e6`](https://github.com/internetdata/sdk-java/commit/cf753e6744c96e346e2506c58518bd783ac60ec3))
 
 ### Fixes
 
@@ -57,6 +58,18 @@ What each release changed for you, newest first. Each line is a commit's summary
 - A batch the executor refuses no longer uses up a concurrency slot ([`587c977`](https://github.com/internetdata/sdk-java/commit/587c97754d4bbe14f6eab13d27d535a3d7d95206))
 - A base URL that cannot be read keeps its login out of the error ([`138d075`](https://github.com/internetdata/sdk-java/commit/138d075edba2a29626e4ff8f1d2144337cf44ed9))
 - Middleware: recognize seven more crawlers ([`086c7f2`](https://github.com/internetdata/sdk-java/commit/086c7f25907db745facca867cd416bb779a72878))
+- Read every answer as UTF-8, whatever the program's default charset is ([`0ae4a48`](https://github.com/internetdata/sdk-java/commit/0ae4a48e046ba58408e4f63c9313d497eca343d6))
+- lookup refuses an IPv4 leading zero, and its refusal no longer repeats the text ([`1d3543e`](https://github.com/internetdata/sdk-java/commit/1d3543e5139c964bf0eb89dc09fac4c3d4df65eb))
+- lookupBatch sends an IPv4 leading zero rather than answering it as private ([`bf3fc28`](https://github.com/internetdata/sdk-java/commit/bf3fc2827670317003bd9721e1029a7c37569a6b))
+- Refuse a lookup answer with any member sent as null but a place's coordinates ([`e3b7472`](https://github.com/internetdata/sdk-java/commit/e3b74725da6ca06ccdbd489ede5df310f983b9e3))
+- Middleware: say at error level that the base URL is wrong when a lookup answers 404 ([`677786f`](https://github.com/internetdata/sdk-java/commit/677786ff543d5d79d49d962ff302ae3ab80310dd))
+- Middleware: allowBots recognizes FeedBlitz, Inoreader, Feedbin and three more ([`de4e91b`](https://github.com/internetdata/sdk-java/commit/de4e91b71e9eb79941b8f9ad4486ff595b7f2402))
+- A download link that cannot be fetched fails as server_error, and no error repeats it ([`3d82b4c`](https://github.com/internetdata/sdk-java/commit/3d82b4cbc56e98143d4c99b3f3c273b05a32f349))
+- authorizationUrl leaves out a login in the base URL, and a port past 65535 is refused ([`daa1952`](https://github.com/internetdata/sdk-java/commit/daa19522eac9def80223ee1e7ce897ffaca17671))
+- Middleware: a condition term no answer can match is refused when it is built ([`85aa17f`](https://github.com/internetdata/sdk-java/commit/85aa17fed8a7555c47b761618076f502b0f94b68))
+- Middleware: a null timeout or condition is read as unset ([`f07ed18`](https://github.com/internetdata/sdk-java/commit/f07ed186e7413c2aa9fd7f16f456130a6d8ae36d))
+- A change to a lookup's answer no longer reaches the next caller from the cache ([`1a3842b`](https://github.com/internetdata/sdk-java/commit/1a3842b043e053674a03aea754648fafd1ab512e))
+- An answer that cannot be read carries the status it was served with ([`c376cb0`](https://github.com/internetdata/sdk-java/commit/c376cb0ea485e81f567fb694d6529797bf9dcd72))
 
 ## 4.0.0 - 2026-12-01
 
