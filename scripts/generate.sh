@@ -116,6 +116,15 @@ done
 # any value as served (scripts/open_enums.py says how).
 python3 scripts/open_enums.py src/main/java/io/internetdata/model
 
+# The generator decodes a body in the JVM's default charset, which under LANG=C on Java 17 mangled
+# every non-ASCII name, so a condition naming such a city never matched. The API answers UTF-8.
+sed -i -E 's/new String\(([A-Za-z]+)\.readAllBytes\(\)\)/new String(\1.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8)/g' \
+    src/main/java/io/internetdata/api/*.java
+if grep -rn 'readAllBytes())' src/main/java/io/internetdata/api src/main/java/io/internetdata/internal ; then
+    echo "generate.sh: a body is still decoded in the default charset" >&2
+    exit 1
+fi
+
 rm -rf .gen
 echo "regenerated src/main/java/io/internetdata/{internal,api,model} from spec/openapi.yaml"
 grep -m1 '^  version:' spec/openapi.yaml
