@@ -64,9 +64,10 @@ public final class Options<R> {
     /**
      * How long a lookup may hold the request. Defaults to 2500ms, a much tighter bound than the
      * client's own, and applied per lookup, so it holds for a {@link #client} you pass in as well.
+     * Null is the default.
      */
     public Options<R> timeout(Duration timeout) {
-        this.timeout = timeout;
+        this.timeout = timeout == null ? DEFAULT_TIMEOUT : timeout;
         return this;
     }
 
@@ -100,7 +101,8 @@ public final class Options<R> {
 
     /** What to block on, for the common single-condition case. */
     public Options<R> blockCondition(Map<String, Object> blockCondition) {
-        return blockCondition(List.of(blockCondition));
+        this.blockCondition = blockCondition == null ? null : List.of(blockCondition);
+        return this;
     }
 
     /** Block when the lookup itself fails. Defaults to false, so our outage does not become yours. */

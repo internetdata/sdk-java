@@ -59,6 +59,18 @@ class ConditionTermsTest {
     }
 
     @Test
+    void anUnsetTimeoutOrConditionIsTheDefault() {
+        assertDoesNotThrow(() -> new Core<>(new Options<String>().apiKey("k").timeout(null)
+                .blockCondition((Map<String, Object>) null), request -> request));
+        assertFalse(new Core<>(new Options<String>().apiKey("k").blockCondition((Map<String, Object>) null),
+                request -> request).isBlocking());
+        try (InternetData client = InternetData.builder().httpClient(StubHttpClient.of(Map.of())).build()) {
+            assertDoesNotThrow(() -> new Core<>(new Options<String>().client(client).timeout(null),
+                    request -> request).evaluate("10.0.0.1"));
+        }
+    }
+
+    @Test
     void isBogonIsATermLikeAnyOther() {
         List<Map<String, Object>> condition = List.of(Map.of("is_bogon", true));
         try (InternetData client = InternetData.builder().httpClient(StubHttpClient.of(Map.of())).build()) {
