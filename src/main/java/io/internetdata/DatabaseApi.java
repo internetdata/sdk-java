@@ -255,20 +255,13 @@ public final class DatabaseApi {
      * "the JDK strips it" is not something a library can lean on.
      */
     private HttpResponse<InputStream> fetchDatabaseFile(String id, DatabaseFormat format, String build) {
-        URI url;
-        String location = downloadUrl(id, format, build);
-        try {
-            url = new URI(location);
-        } catch (URISyntaxException e) {
-            throw new InternetDataException(ErrorKind.SERVER_ERROR, "the download link is not a URL", e);
-        }
+        HttpRequest request = transferRequest(downloadUrl(id, format, build));
         return Wire.retrying(retries, () -> {
             HttpResponse<InputStream> response;
             try {
                 // No request timeout is set. The client's is a bound on an API call, and a database
                 // that runs to gigabytes is a different kind of wait.
-                response = transfer.send(HttpRequest.newBuilder(url).GET().build(),
-                        HttpResponse.BodyHandlers.ofInputStream());
+                response = transfer.send(request, HttpResponse.BodyHandlers.ofInputStream());
             } catch (IOException e) {
                 throw new InternetDataException(ErrorKind.NETWORK, "the database transfer failed", e);
             } catch (InterruptedException e) {
@@ -285,6 +278,21 @@ public final class DatabaseApi {
             }
             return response;
         });
+    }
+
+    // The request for a download link. Its failure names neither the link nor the JDK's own words for
+    // it, which quote the link: the link's query is what opens the file.
+    private static HttpRequest transferRequest(String location) {
+        try {
+            URI url = new URI(location);
+            // Past 65535 the JDK fails only once the request is sent.
+            if (url.getPort() <= 0xffff) {
+                return HttpRequest.newBuilder(url).GET().build();
+            }
+        } catch (URISyntaxException | IllegalArgumentException quotesTheLink) {
+            // Left out of the error below.
+        }
+        throw new InternetDataException(ErrorKind.SERVER_ERROR, "the download link is not a URL");
     }
 
     // A transfer that dies mid-body can reach a reader as a plain end of stream - the JDK surfaces
