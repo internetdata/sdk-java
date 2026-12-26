@@ -3,6 +3,7 @@ package io.internetdata;
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
 import com.github.benmanes.caffeine.cache.Expiry;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.github.benmanes.caffeine.cache.Ticker;
 
 import io.internetdata.api.EntitlementApi;
@@ -79,6 +80,9 @@ public final class InternetData implements AutoCloseable {
     private static final Pattern API_HOST = Pattern.compile("(?i)(https?://)api(?:-([^./:@]+))?\\.(.+)");
 
     private final ApiClient api;
+    // The one configured mapper: ApiClient.getObjectMapper() answers a new copy each time, which has to
+    // learn every model again.
+    private final ObjectMapper mapper;
     private final LookupApi lookupApi;
     private final EntitlementApi entitlementApi;
     private final DatabaseApi database;
@@ -98,8 +102,8 @@ public final class InternetData implements AutoCloseable {
 
     private InternetData(Builder b) {
         HttpClient http = new DeadlineHttpClient(b.httpClient != null ? b.httpClient : defaultHttpClient());
-        this.api = new ApiClient(new FixedHttpClientBuilder(http),
-                RequiredMembers.configure(ApiClient.createDefaultObjectMapper()), b.baseUrl);
+        this.mapper = RequiredMembers.configure(ApiClient.createDefaultObjectMapper());
+        this.api = new ApiClient(new FixedHttpClientBuilder(http), mapper, b.baseUrl);
         api.setReadTimeout(b.requestTimeout);
         api.setResponseInterceptor(response -> Wire.ANSWERED.set(response.statusCode()));
         if (b.apiKey != null) {
@@ -197,23 +201,30 @@ public final class InternetData implements AutoCloseable {
         }
         CompletableFuture<Result> led;
         while (true) {
-            CompletableFuture<Result> flight;
+            CompletableFuture<Result> flight = null;
+            Result hit;
             synchronized (flights) {
                 // Checked under the lock: a request that lands caches its answer before it leaves
                 // the board, so a miss here with nothing on the board means nobody is asking.
-                Result hit = cache.getIfPresent(key);
-                if (hit != null) {
-                    return CappedAnswerException.check(copyOf(hit));
+                hit = cache.getIfPresent(key);
+                if (hit == null) {
+                    flight = flights.get(key);
+                    if (flight == null) {
+                        led = new CompletableFuture<>();
+                        flights.put(key, led);
+                        break;
+                    }
                 }
-                flight = flights.get(key);
-                if (flight == null) {
-                    led = new CompletableFuture<>();
-                    flights.put(key, led);
-                    break;
-                }
+            }
+            // Copied outside the lock, which every address shares.
+            if (hit != null) {
+                return CappedAnswerException.check(copyOf(hit));
             }
             try {
                 return copyOf(await(flight));
+            } catch (CappedAnswerException.ForAddress capped) {
+                // What the request failed with holds an answer the cache or another waiter has too.
+                throw new CappedAnswerException.ForAddress(copyOf(capped.result()));
             } catch (CancellationException e) {
                 // The call that led it was interrupted, which is no answer for this one: ask again.
             }
@@ -230,7 +241,7 @@ public final class InternetData implements AutoCloseable {
 
     // An answer the cache holds is never handed to a caller itself.
     private Result copyOf(Result kept) {
-        return kept.copy(api.getObjectMapper());
+        return kept.copy(mapper);
     }
 
     // One GET for one address and agent, cached once it answers, a capped answer too: it raises
@@ -679,7 +690,7 @@ public final class InternetData implements AutoCloseable {
             return api;
         }
         ApiClient scoped = new ApiClient(new FixedHttpClientBuilder(api.getHttpClient()),
-                api.getObjectMapper(), api.getBaseUri());
+                mapper, api.getBaseUri());
         scoped.setReadTimeout(ownTimeout ? perCall : requestTimeout);
         scoped.setResponseInterceptor(api.getResponseInterceptor());
         Consumer<HttpRequest.Builder> key = api.getRequestInterceptor();

@@ -26,6 +26,8 @@ import io.internetdata.model.UserAgentVerdict;
 import io.internetdata.model.WebDetail;
 import io.internetdata.model.Whois;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
@@ -63,10 +65,15 @@ public final class Result {
     }
 
     // What a cache hands out: the answer's objects are mutable, so a caller changing one in the cached
-    // answer itself would change every later caller's. Read back by the client's own mapper, which
-    // leaves what was left out as absent.
+    // answer itself would change every later caller's. Written out and read back by the client's own
+    // mapper, the way it was first read: what was left out stays absent, and a coordinate of 10.0 does
+    // not come back as 1E+1, as it does through convertValue's tree.
     Result copy(ObjectMapper mapper) {
-        return new Result(mapper.convertValue(raw, LookupResponse.class));
+        try {
+            return new Result(mapper.readValue(mapper.writeValueAsBytes(raw), LookupResponse.class));
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
     }
 
     /**
