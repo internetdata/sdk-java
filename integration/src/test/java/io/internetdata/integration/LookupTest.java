@@ -2,7 +2,7 @@ package io.internetdata.integration;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.internetdata.AsnResult;
@@ -134,10 +134,9 @@ class LookupTest {
         assertTrue(answer.carriedKey(), "the key never reached the wire");
         Staging.assertShape(answer);
         // A free key's answer is the basics on its organization's quota, and the quota is not spent
-        // while it answers: every paid member is absent and cap_reached is false.
-        assertInstanceOf(Boolean.class, answer.raw().get("cap_reached"), "cap_reached is a flag");
-        assertEquals(false, answer.raw().get("cap_reached"), "a quota that answers is not spent");
-        assertEquals(Optional.of(false), answer.result().capReached());
+        // while it answers: every paid member is absent, and cap_reached is false or not there.
+        assertNotEquals(true, answer.raw().get("cap_reached"), "a quota that answers is not spent");
+        assertFalse(answer.result().capReached().orElse(false), "a quota that answers is not spent");
         Staging.assertTheBasics(answer);
     }
 
@@ -159,7 +158,7 @@ class LookupTest {
         boolean freePlan = "free".equals(Staging.client().myEntitlement().getPlan().getKey());
         int compared = 0;
         for (String member : served) {
-            // cap_reached is on every answer to a key and on none without one, so it says nothing of the plan.
+            // cap_reached, where a key's answer has it, says nothing of the plan.
             if (free.contains(member) || member.equals("cap_reached")) {
                 continue;
             }

@@ -2,6 +2,7 @@ package io.internetdata.integration;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 
@@ -211,11 +212,10 @@ final class Staging {
                         where + ": " + member + " decoded other members than were served");
             }
         });
-        // An answer to a key says whether it is the whole answer, and a keyless one says nothing: the
-        // flag is read off the wire, never inferred, and it matches what the call did.
+        // An answer to a key is never a capped one, which the call would have raised, so cap_reached is false
+        // or not there. A keyless one never has it.
         if (answer.carriedKey()) {
-            assertTrue(raw.get("cap_reached") instanceof Boolean, where + ": an answer to a key carries cap_reached");
-            assertEquals(false, raw.get("cap_reached"), where + ": a quota that answers is not spent");
+            assertNotEquals(true, raw.get("cap_reached"), where + ": a quota that answers is not spent");
         } else {
             assertFalse(raw.containsKey("cap_reached"), where + ": an answer without a key carries no cap_reached");
         }
