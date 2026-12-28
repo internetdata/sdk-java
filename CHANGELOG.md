@@ -30,6 +30,7 @@ What each release changed for you, newest first. Each line is a commit's summary
 - Middleware: a failed lookup and a missing key are logged ([`d075378`](https://github.com/internetdata/sdk-java/commit/d0753788108047461d902618a19fa3e0c6ae4961))
 - Middleware: say when a crawler's agent was withheld from the lookup ([`5331c5d`](https://github.com/internetdata/sdk-java/commit/5331c5da59ec9e0057d7a8b641a16ee721e4c5e8))
 - Spec 2026.12.25: a place's region, and what its coordinates point at ([`cf753e6`](https://github.com/internetdata/sdk-java/commit/cf753e6744c96e346e2506c58518bd783ac60ec3))
+- Spec 2026.12.27.2: how a residential or mobile proxy matched ([`21f5c76`](https://github.com/internetdata/sdk-java/commit/21f5c769af824d88c3ef616f627d82e8df2af350))
 
 ### Fixes
 
@@ -71,6 +72,10 @@ What each release changed for you, newest first. Each line is a commit's summary
 - Middleware: a null timeout or condition is read as unset ([`f07ed18`](https://github.com/internetdata/sdk-java/commit/f07ed186e7413c2aa9fd7f16f456130a6d8ae36d))
 - A change to a lookup's answer no longer reaches the next caller from the cache ([`1a3842b`](https://github.com/internetdata/sdk-java/commit/1a3842b043e053674a03aea754648fafd1ab512e))
 - An answer that cannot be read carries the status it was served with ([`c376cb0`](https://github.com/internetdata/sdk-java/commit/c376cb0ea485e81f567fb694d6529797bf9dcd72))
+- Middleware: recognize five more crawlers ([`b3d0817`](https://github.com/internetdata/sdk-java/commit/b3d08173eaaa05c2ff7629b03eb87062a27c0acf))
+- Keep over-long batch lines from failing the addresses sent with them ([`71c652d`](https://github.com/internetdata/sdk-java/commit/71c652d9c9e0cea7b0bd2dbc3a786268e45418d5))
+- Fail a download link that is no whole http(s) URL as a server error ([`c8d3818`](https://github.com/internetdata/sdk-java/commit/c8d3818ab1f806c68771e470502d941718bff8dd))
+- Middleware: no lookup failure throws out of evaluate ([`8370cc2`](https://github.com/internetdata/sdk-java/commit/8370cc26545d6df82cf6303f7ef45889b4b37e1b))
 
 ## 4.0.0 - 2026-12-01
 
