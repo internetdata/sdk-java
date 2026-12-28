@@ -308,7 +308,8 @@ class DownloadTest {
     void aLinkThatIsNoWholeHttpUrlIsARetriedServerError() {
         for (String location : java.util.List.of("/dl/secretsig", "//host.example/secretsig", "secretsig",
                 "host.example:9000/secretsig", "http:secretsig", "http:/secretsig", "http:///secretsig",
-                "https://?secretsig", "ftp://host.example/secretsig")) {
+                "https://?secretsig", "ftp://host.example/secretsig", "https://host.example:99999/secretsig",
+                "https://host.example/secretsig x", "https://host secretsig/f")) {
             StubHttpClient http = StubHttpClient.of(Map.of(
                     "api/v2/database/download", new StubHttpClient.Route(302, "", Map.of("Location", location))));
             InternetData client = InternetData.builder().httpClient(http).apiKey("k").retries(2).build();
@@ -329,7 +330,7 @@ class DownloadTest {
     void aWholeLinkIsHandedBackAsServed() {
         for (String location : java.util.List.of("http://my_bucket:8080/f?X-Amz-Credential=a%2Fb&s=%26",
                 "HTTPS://Files.Example.com/f", "https://[2001:db8::1]:9000/f?s=x", "https://user@host.example/f",
-                "https://host.example?s=x")) {
+                "https://host.example?s=x", "http://127.0.0.1:65535/f")) {
             StubHttpClient http = StubHttpClient.of(Map.of(
                     "api/v2/database/download", new StubHttpClient.Route(302, "", Map.of("Location", location))));
 

@@ -24,6 +24,7 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.List;
 import java.util.Objects;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
@@ -45,11 +46,12 @@ public final class DatabaseApi {
     // fails on its own weight rather than on a bad allocation size.
     private static final long MAX_ARRAY_LENGTH = Integer.MAX_VALUE - 8L;
 
-    // A link something else can fetch by itself: http or https, then a host. A pattern rather than
-    // java.net.URI, which reads no host out of one holding an underscore.
+    // A link something else can fetch by itself: http or https, a host, a port there is (its digits
+    // in group 1), and no space or control character. A pattern rather than java.net.URI, which reads
+    // no host out of one holding an underscore.
     private static final Pattern WHOLE_LINK = Pattern.compile(
-            "(?i)https?://(?:[^/?#@]*@)?(?:\\[[^\\]]+\\]|[^/?#:@\\[\\]\\s]+)(?::[0-9]*)?(?:[/?#].*)?",
-            Pattern.DOTALL);
+            "(?i)https?://(?:[^/?#@\\s\\p{Cc}]*@)?(?:\\[[^\\]\\s\\p{Cc}]+\\]|[^/?#:@\\[\\]\\s\\p{Cc}]+)"
+                    + "(?::([0-9]{0,5}))?(?:[/?#][^\\s\\p{Cc}]*)?");
 
     private final DatabaseV2Api api;
     private final HttpClient transfer;
@@ -166,7 +168,7 @@ public final class DatabaseApi {
                     throw new InternetDataException(ErrorKind.SERVER_ERROR,
                             "the redirect to object storage carries no Location", 302, null, null);
                 }
-                if (!WHOLE_LINK.matcher(location).matches()) {
+                if (!isWholeLink(location)) {
                     throw new InternetDataException(ErrorKind.SERVER_ERROR,
                             "the redirect to object storage carries no whole http(s) URL", 302, null, null);
                 }
@@ -290,6 +292,15 @@ public final class DatabaseApi {
             }
             return response;
         });
+    }
+
+    private static boolean isWholeLink(String location) {
+        Matcher m = WHOLE_LINK.matcher(location);
+        if (!m.matches()) {
+            return false;
+        }
+        String port = m.group(1);
+        return port == null || port.isEmpty() || Integer.parseInt(port) <= 0xffff;
     }
 
     // The request for a download link. Its failure names neither the link nor the JDK's own words for
