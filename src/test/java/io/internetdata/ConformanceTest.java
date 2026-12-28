@@ -1485,8 +1485,8 @@ class ConformanceTest {
 
     // Each vocabulary case serves a well-formed answer, and each `expect` path, wire names with a
     // number indexing a list, reads the same value off the typed result: the plan's name beside its
-    // key, and a tier, standing, license type, format and outcome no published list holds (2.10.0
-    // failed the call on each of the five, measured 2026-11-19).
+    // key, and a tier, standing, license type, format, outcome and proxy match no published list holds
+    // (2.10.0 failed the call on each of the first five, measured 2026-11-19).
     @Test
     void everyVocabularyCaseReadsAsServed() throws IOException {
         Map<String, String> paths = Map.of(
@@ -1497,14 +1497,17 @@ class ConformanceTest {
         for (JsonNode c : data.get("vocabulary").get("cases")) {
             String name = c.get("name").asText();
             String call = c.get("call").asText();
+            String target = c.path("target").asText();
             StubHttpClient http = StubHttpClient.of(Map.of(
-                    paths.get(call), StubHttpClient.Route.ok(c.get("answer").toString())));
+                    call.equals("lookup") ? target : paths.get(call),
+                    StubHttpClient.Route.ok(c.get("answer").toString())));
             Object typed;
             try (InternetData client = clientOn(http).apiKey("k").build()) {
                 typed = switch (call) {
                     case "myEntitlement" -> client.myEntitlement();
                     case "listDatabases" -> Map.of("databases", client.database().list());
                     case "listDownloads" -> Map.of("downloads", client.database().downloads());
+                    case "lookup" -> client.lookup(target).raw();
                     default -> throw new AssertionError(name + ": no call " + call);
                 };
             }
@@ -1518,7 +1521,7 @@ class ConformanceTest {
             }
             read++;
         }
-        assertEquals(7, read);
+        assertEquals(8, read);
     }
 
     /**
