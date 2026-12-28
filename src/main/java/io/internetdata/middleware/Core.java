@@ -195,8 +195,11 @@ public final class Core<R> {
         try {
             result = client.lookup(ip, perCall);
         } catch (InternetDataException e) {
-            logFailure(e);
-            return new Lookup(options.failClosed, ip, null, e, withheld);
+            return failed(ip, e, withheld);
+        } catch (RuntimeException e) {
+            // Whatever else a lookup throws, a transport of the caller's own included, must not reach
+            // the request: it fails as one that got no response.
+            return failed(ip, new InternetDataException(ErrorKind.NETWORK, "the lookup failed", e), withheld);
         }
         if (condition != null) {
             // A request that sent no agent has no verdict to lack, whatever the plan serves.
@@ -214,6 +217,11 @@ public final class Core<R> {
                         .map(UserAgentVerdict.VerdictEnum.VERIFIED::equals).orElse(false));
         return new Lookup(condition != null && !verified && Condition.matches(condition, result),
                 ip, result, null, withheld);
+    }
+
+    private Lookup failed(String ip, InternetDataException error, boolean agentWithheld) {
+        logFailure(error);
+        return new Lookup(options.failClosed, ip, null, error, agentWithheld);
     }
 
     // A peer can read off a socket with its zone (RFC 4007), which names an interface on this host and

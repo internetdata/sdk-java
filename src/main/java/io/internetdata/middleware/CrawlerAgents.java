@@ -8,6 +8,7 @@ import io.internetdata.Bogon;
 
 import java.net.InetAddress;
 import java.net.UnknownHostException;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
@@ -118,7 +119,9 @@ final class CrawlerAgents {
             }
             end += Character.charCount(point);
         }
-        return agent.substring(0, end);
+        // A lone surrogate, which only a header reader of the caller's own can return, has no UTF-8 and
+        // failed the lookup with a raw exception: encoded and decoded, it is a question mark.
+        return new String(agent.substring(0, end).getBytes(StandardCharsets.UTF_8), StandardCharsets.UTF_8);
     }
 
     // The one text a public address is remembered under, whatever its spelling (an IPv4-mapped one as

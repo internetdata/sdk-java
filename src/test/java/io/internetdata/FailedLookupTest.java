@@ -73,6 +73,45 @@ class FailedLookupTest {
         jul.setLevel(before);
     }
 
+    // Only a header reader of the caller's own can return a lone surrogate, which has no UTF-8.
+    @Test
+    void anAgentHoldingALoneSurrogateIsLookedUp() {
+        String ip = "66.249.66.1";
+        StubHttpClient http = StubHttpClient.of(Map.of(ip, StubHttpClient.Route.ok(StubHttpClient.answer(ip))));
+        try (InternetData client = InternetData.builder().httpClient(http).apiKey("k").build()) {
+            Core<String> core = new Core<>(new Options<String>().allowBots(true).onWarn(message -> {})
+                    .client(client), address -> address, address -> "Googlebot/2.1 \ud800");
+
+            Lookup lookup = core.evaluate(ip);
+
+            assertTrue(lookup.result().isPresent(), () -> String.valueOf(lookup.error()));
+            assertTrue(http.calls.get(0).endsWith("user_agent=Googlebot%2F2.1%20%3F"), http.calls.toString());
+        }
+    }
+
+    // Whatever else a lookup throws is a failed lookup too: let through, or refused under failClosed.
+    @Test
+    void aRawExceptionFromALookupFailsAsAnyFailedLookupDoes() {
+        for (boolean failClosed : new boolean[] {false, true}) {
+            StubHttpClient http = StubHttpClient.responding(path -> {
+                throw new IllegalStateException("a transport of the caller's own");
+            });
+            List<String> warnings = new ArrayList<>();
+            try (InternetData client = InternetData.builder().httpClient(http).apiKey("k").build()) {
+                Core<String> core = new Core<>(new Options<String>().failClosed(failClosed).onWarn(warnings::add)
+                        .blockCondition(Map.of("is_tor", true)).client(client), address -> address);
+
+                Lookup lookup = core.evaluate("8.8.8.8");
+
+                assertEquals(failClosed, lookup.isBlocked());
+                assertTrue(lookup.result().isEmpty());
+                assertEquals(ErrorKind.NETWORK, lookup.error().orElseThrow().kind());
+                assertEquals(IllegalStateException.class, lookup.error().orElseThrow().getCause().getClass());
+                assertEquals(1, warnings.size(), warnings.toString());
+            }
+        }
+    }
+
     @Test
     void corpusFailedLookupsAreSaidOnceAMinute() throws IOException {
         JsonNode section = middleware.get("failedLookups");
