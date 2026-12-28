@@ -302,6 +302,41 @@ class DownloadTest {
         return http.calls.stream().filter(SIGNED_URL::equals).count();
     }
 
+    // A path, a host with no scheme, a bare name and a URL with no host are no links anything can
+    // fetch: the same retried server error as none, and the message holds no part of them.
+    @Test
+    void aLinkThatIsNoWholeHttpUrlIsARetriedServerError() {
+        for (String location : java.util.List.of("/dl/secretsig", "//host.example/secretsig", "secretsig",
+                "host.example:9000/secretsig", "http:secretsig", "http:/secretsig", "http:///secretsig",
+                "https://?secretsig", "ftp://host.example/secretsig")) {
+            StubHttpClient http = StubHttpClient.of(Map.of(
+                    "api/v2/database/download", new StubHttpClient.Route(302, "", Map.of("Location", location))));
+            InternetData client = InternetData.builder().httpClient(http).apiKey("k").retries(2).build();
+
+            InternetDataException err = assertThrows(InternetDataException.class,
+                    () -> client.database().downloadUrl("bogon_ip_v1", DatabaseFormat.CSVGZ), location);
+
+            assertEquals(ErrorKind.SERVER_ERROR, err.kind(), location);
+            assertEquals(302, err.statusCode().orElseThrow(), location);
+            assertEquals(3, http.calls.size(), location + ": retried");
+            assertFalse(err.getMessage().contains("secretsig"), err.getMessage());
+        }
+    }
+
+    // As served, byte for byte, whatever host it names: java.net.URI reads none out of an
+    // underscore's, which curl and others fetch.
+    @Test
+    void aWholeLinkIsHandedBackAsServed() {
+        for (String location : java.util.List.of("http://my_bucket:8080/f?X-Amz-Credential=a%2Fb&s=%26",
+                "HTTPS://Files.Example.com/f", "https://[2001:db8::1]:9000/f?s=x", "https://user@host.example/f",
+                "https://host.example?s=x")) {
+            StubHttpClient http = StubHttpClient.of(Map.of(
+                    "api/v2/database/download", new StubHttpClient.Route(302, "", Map.of("Location", location))));
+
+            assertEquals(location, client(http).database().downloadUrl("bogon_ip_v1", DatabaseFormat.CSVGZ));
+        }
+    }
+
     private static StubHttpClient transferring(int declaredLength) {
         return StubHttpClient.of(Map.of(
                 "api/v2/database/download", new StubHttpClient.Route(302, "",

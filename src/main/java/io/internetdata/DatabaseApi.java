@@ -24,6 +24,7 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.List;
 import java.util.Objects;
+import java.util.regex.Pattern;
 
 /**
  * The licensed database endpoints, reached through {@link InternetData#database()}.
@@ -43,6 +44,12 @@ public final class DatabaseApi {
     // A byte[] cannot be longer than this, so a database past it is read in growing chunks and
     // fails on its own weight rather than on a bad allocation size.
     private static final long MAX_ARRAY_LENGTH = Integer.MAX_VALUE - 8L;
+
+    // A link something else can fetch by itself: http or https, then a host. A pattern rather than
+    // java.net.URI, which reads no host out of one holding an underscore.
+    private static final Pattern WHOLE_LINK = Pattern.compile(
+            "(?i)https?://(?:[^/?#@]*@)?(?:\\[[^\\]]+\\]|[^/?#:@\\[\\]\\s]+)(?::[0-9]*)?(?:[/?#].*)?",
+            Pattern.DOTALL);
 
     private final DatabaseV2Api api;
     private final HttpClient transfer;
@@ -148,15 +155,20 @@ public final class DatabaseApi {
                 if (e.getCode() != 302) {
                     throw e;
                 }
-                // A redirect with no link, or an empty one, is an answer the call cannot read, like
-                // a 2xx without its member: retried, with its status. Thrown as the generated
-                // exception it would be a BAD_REQUEST sent once, or "" handed back as the link.
+                // A redirect with no link, an empty one or one that is not a whole http(s) URL is an
+                // answer the call cannot read, like a 2xx without its member: retried, with its
+                // status. Thrown as the generated exception it would be a BAD_REQUEST sent once, or
+                // "" or a path handed back as the link. The message never holds the link.
                 String location = e.getResponseHeaders() == null
                         ? null
                         : e.getResponseHeaders().firstValue("Location").orElse(null);
                 if (location == null || location.isBlank()) {
                     throw new InternetDataException(ErrorKind.SERVER_ERROR,
                             "the redirect to object storage carries no Location", 302, null, null);
+                }
+                if (!WHOLE_LINK.matcher(location).matches()) {
+                    throw new InternetDataException(ErrorKind.SERVER_ERROR,
+                            "the redirect to object storage carries no whole http(s) URL", 302, null, null);
                 }
                 return location;
             }
