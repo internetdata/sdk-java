@@ -82,6 +82,41 @@ class LoginInBaseUrlTest {
                 "the JDK sends no login from a URL");
     }
 
+    // The key goes, once, and never the login in its place or beside it. A download link is asked
+    // for with the key too; the link's own request is made by the transfer alone, with neither.
+    @Test
+    void aKeyIsTheOnlyAuthorizationSentBesideALogin() throws IOException {
+        List<String> sent = new CopyOnWriteArrayList<>();
+        HttpServer api = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
+        api.createContext("/", exchange -> {
+            sent.add(exchange.getRequestURI().getPath() + " "
+                    + exchange.getRequestHeaders().get("Authorization"));
+            if (exchange.getRequestURI().getPath().equals("/api/v2/database/download")) {
+                exchange.getResponseHeaders().add("Location",
+                        "http://127.0.0.1:" + api.getAddress().getPort() + "/file?signature=x");
+                exchange.sendResponseHeaders(302, -1);
+            } else {
+                exchange.sendResponseHeaders(exchange.getRequestURI().getPath().equals("/file") ? 200 : 503, -1);
+            }
+            exchange.close();
+        });
+        api.start();
+        try (InternetData client = InternetData.builder()
+                .baseUrl("http://user:hunter2@127.0.0.1:" + api.getAddress().getPort()).apiKey("k").retries(0)
+                .build()) {
+            for (Runnable call : List.<Runnable>of(() -> client.lookup("8.8.8.8"), () -> client.myIp(),
+                    () -> client.lookupBatch(List.of("8.8.8.8", "1.1.1.1")).get("8.8.8.8").orElseThrow(),
+                    () -> client.database().list())) {
+                assertThrows(InternetDataException.class, call::run);
+            }
+            client.database().downloadBytes("vpn_ip_v1", DatabaseFormat.CSVGZ);
+        } finally {
+            api.stop(0);
+        }
+        assertEquals(List.of("/8.8.8.8 [Bearer k]", "/myip [Bearer k]", "/batch [Bearer k]",
+                "/api/v2/database/list [Bearer k]", "/api/v2/database/download [Bearer k]", "/file null"), sent);
+    }
+
     @Test
     void aPortPast65535IsRefusedWhereItIsSet() {
         IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
