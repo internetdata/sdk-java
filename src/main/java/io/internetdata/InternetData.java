@@ -3,6 +3,7 @@ package io.internetdata;
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
 import com.github.benmanes.caffeine.cache.Expiry;
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.github.benmanes.caffeine.cache.Ticker;
 
@@ -16,6 +17,7 @@ import io.internetdata.model.BatchLookupResponseResultsValue;
 import io.internetdata.model.Entitlement;
 import io.internetdata.model.LookupResponse;
 
+import java.io.UncheckedIOException;
 import java.net.Authenticator;
 import java.net.CookieHandler;
 import java.net.ProxySelector;
@@ -68,6 +70,12 @@ public final class InternetData implements AutoCloseable {
     // The most addresses POST /batch takes in one call; a larger batch is sent in chunks of this
     // size.
     private static final int BATCH_MAX = 1000;
+
+    // The longest body POST /batch reads: a longer one is refused whole, with a 413.
+    private static final int BATCH_MAX_BYTES = 512 * 1024;
+
+    // A batch's body before any entry is in it.
+    private static final String BATCH_ENVELOPE = "{\"ips\":[],\"user_agents\":{}}";
 
     // The longest a cached answer whose cap_reached is true is kept.
     static final Duration REDUCED_LIFE = Duration.ofSeconds(60);
@@ -451,9 +459,10 @@ public final class InternetData implements AutoCloseable {
      * method's job, not the caller's.
      *
      * <p>Bogons are answered locally and cached answers are reused; everything else goes to the
-     * batch endpoint in chunks of up to 1000 addresses, with at most {@code concurrency} chunks in
-     * flight. Keyed by address rather than positional, so duplicates in the input collapse to a
-     * single entry and the caller never has to line two lists up. An address that fails carries its
+     * batch endpoint in chunks of up to 1000 addresses and 512 KB of body, so an over-long line
+     * never fails the others, with at most {@code concurrency} chunks in flight. Keyed by address
+     * rather than positional, so duplicates in the input collapse to a single entry and the caller
+     * never has to line two lists up. An address that fails carries its
      * error as its value, so one bad entry cannot lose the rest of the answers: the API reports a
      * per-entry failure with the status the single lookup would have answered, and a chunk that
      * fails as a whole marks every address in it. Iteration order is the order the addresses were
@@ -551,8 +560,10 @@ public final class InternetData implements AutoCloseable {
     }
 
     // Chunks of up to 1000 that each hold an address once, since a request keys its answers and its
-    // user_agents by address: one address asked with two agents goes in two requests.
-    private static List<List<Key>> chunks(List<Key> pending) {
+    // user_agents by address: one address asked with two agents goes in two requests. Each is also
+    // held to the body the API reads, so over-long lines never take the rest down with them. One too
+    // long on its own is sent alone, and the API's 413 is its error.
+    private List<List<Key>> chunks(List<Key> pending) {
         Map<String, Integer> seen = new HashMap<>();
         List<List<Key>> rounds = new ArrayList<>();
         for (Key key : pending) {
@@ -564,11 +575,41 @@ public final class InternetData implements AutoCloseable {
         }
         List<List<Key>> out = new ArrayList<>();
         for (List<Key> round : rounds) {
-            for (int from = 0; from < round.size(); from += BATCH_MAX) {
-                out.add(List.copyOf(round.subList(from, Math.min(from + BATCH_MAX, round.size()))));
+            int from = 0;
+            long bytes = BATCH_ENVELOPE.length();
+            for (int i = 0; i < round.size(); i++) {
+                long entry = entryBytes(round.get(i));
+                if (i > from && (i - from == BATCH_MAX || bytes + entry > BATCH_MAX_BYTES)) {
+                    out.add(List.copyOf(round.subList(from, i)));
+                    from = i;
+                    bytes = BATCH_ENVELOPE.length();
+                }
+                bytes += entry;
             }
+            out.add(List.copyOf(round.subList(from, round.size())));
         }
         return out;
+    }
+
+    // What one address adds to a body: its text and a comma in `ips`, and the text again beside its
+    // agent in `user_agents`. Measured one entry at a time, never by serializing a whole chunk of
+    // enormous lines at once.
+    private long entryBytes(Key key) {
+        long ip = jsonBytes(key.ip());
+        return ip + 1 + (key.agent() == null ? 0 : ip + jsonBytes(key.agent()) + 2);
+    }
+
+    // A text's length in the body, as the request's own mapper escapes it. One longer than any body
+    // is not serialized at all, since it takes a byte a character at least.
+    private long jsonBytes(String text) {
+        if (text.length() > BATCH_MAX_BYTES) {
+            return text.length();
+        }
+        try {
+            return mapper.writeValueAsBytes(text).length;
+        } catch (JsonProcessingException e) {
+            throw new UncheckedIOException(e);
+        }
     }
 
     public CompletableFuture<LinkedHashMap<String, BatchResult>> lookupBatchAsync(Collection<String> ips) {
@@ -1043,7 +1084,7 @@ public final class InternetData implements AutoCloseable {
             return this;
         }
 
-        /** Concurrent batch requests - chunks of up to 1000 addresses - during a batch. Default 8. */
+        /** Concurrent batch requests, one a chunk of the batch, during a batch. Default 8. */
         public Builder concurrency(int concurrency) {
             if (concurrency < 1) {
                 throw new IllegalArgumentException("concurrency must be at least 1");
