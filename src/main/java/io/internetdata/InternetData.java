@@ -907,9 +907,13 @@ public final class InternetData implements AutoCloseable {
     // An address as sent, and the user agent sent with it, null for none.
     private record Key(String ip, String agent) {}
 
-    // An empty user agent is none, as the API reads `user_agent=`.
+    // An empty user agent is none, as the API reads `user_agent=`. A lone surrogate, which only a
+    // caller's own code can hold, has no UTF-8: it goes as U+FFFD rather than fail the call.
     private static String agentOf(String agent) {
-        return agent == null || agent.isEmpty() ? null : agent;
+        if (agent == null || agent.isEmpty()) {
+            return null;
+        }
+        return LONE_SURROGATE.matcher(agent).replaceAll("\uFFFD");
     }
 
     // The spec gives only the address lookup, myIp and the batch a user agent, so a call that takes

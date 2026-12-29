@@ -305,6 +305,22 @@ class UserAgentTest {
         assertNull(queries.get(0));
     }
 
+    // Only a caller's own code can hold a lone surrogate, which has no UTF-8: it goes as U+FFFD.
+    @Test
+    void anAgentHoldingALoneSurrogateGoesWithTheReplacementCharacter() {
+        String held = "\ud800 Googlebot/2.1 \udc00 \ud83d\ude00 \ud800";
+        String sent = "\ufffd Googlebot/2.1 \ufffd \ud83d\ude00 \ufffd";
+        try (InternetData client = client().retries(0).build()) {
+            LookupOptions options = new LookupOptions().userAgent(held);
+            assertEquals(sent, agentOf(client.lookup("8.8.8.8", options)));
+            assertEquals(sent, agentOf(client.myIp(options)));
+            Map<String, BatchResult> batch = client.lookupBatch(List.of("1.1.1.1", "9.9.9.9"),
+                    new BatchOptions().userAgent(held).userAgents(Map.of("9.9.9.9", "curl \udfff")));
+            assertEquals(sent, agentOf(batch.get("1.1.1.1").orElseThrow()));
+            assertEquals("curl \ufffd", agentOf(batch.get("9.9.9.9").orElseThrow()));
+        }
+    }
+
     @Test
     void anAnswerWithoutAVerdictReadsNone() {
         try (InternetData client = client().build()) {
