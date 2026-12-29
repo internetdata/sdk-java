@@ -3,6 +3,7 @@ package io.internetdata;
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
 import com.github.benmanes.caffeine.cache.Expiry;
+import com.fasterxml.jackson.core.JsonFactory;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.github.benmanes.caffeine.cache.Ticker;
@@ -75,6 +76,8 @@ public final class InternetData implements AutoCloseable {
     private static final int BATCH_MAX_BYTES = 512 * 1024;
 
     // A batch's body before any entry is in it.
+    // A surrogate with no partner: the pattern reads by code point, so a whole pair never matches.
+    private static final Pattern LONE_SURROGATE = Pattern.compile("[\\x{D800}-\\x{DFFF}]");
     private static final String BATCH_ENVELOPE = "{\"ips\":[],\"user_agents\":{}}";
 
     // The longest a cached answer whose cap_reached is true is kept.
@@ -110,7 +113,7 @@ public final class InternetData implements AutoCloseable {
 
     private InternetData(Builder b) {
         HttpClient http = new DeadlineHttpClient(b.httpClient != null ? b.httpClient : defaultHttpClient());
-        this.mapper = RequiredMembers.configure(ApiClient.createDefaultObjectMapper());
+        this.mapper = readingLongNames(RequiredMembers.configure(ApiClient.createDefaultObjectMapper()));
         this.api = new ApiClient(new FixedHttpClientBuilder(http), mapper, b.baseUrl);
         api.setReadTimeout(b.requestTimeout);
         api.setResponseInterceptor(response -> Wire.ANSWERED.set(response.statusCode()));
@@ -707,6 +710,15 @@ public final class InternetData implements AutoCloseable {
             throw new IllegalArgumentException(name + " is too long to count in nanoseconds", tooLong);
         }
         return value;
+    }
+
+    // A batch's errors are keyed by each address as sent, and Jackson refuses a member name past 50,000
+    // characters, which failed every address answered beside such a line.
+    private static ObjectMapper readingLongNames(ObjectMapper mapper) {
+        JsonFactory factory = mapper.getFactory();
+        factory.setStreamReadConstraints(
+                factory.streamReadConstraints().rebuild().maxNameLength(BATCH_MAX_BYTES).build());
+        return mapper;
     }
 
     private int retries(LookupOptions options) {

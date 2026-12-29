@@ -1,6 +1,7 @@
 package io.internetdata;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.fasterxml.jackson.databind.JsonNode;
@@ -123,6 +124,21 @@ class BatchBodyLimitTest {
             assertEquals(413, refused.statusCode().orElseThrow());
             assertEquals(ErrorKind.BAD_REQUEST, refused.kind());
             assertEquals(1, sizes.stream().filter(size -> size > LIMIT).count(), sizes.toString());
+        }
+    }
+
+    // The answer is keyed by each line as sent, and Jackson refuses a name past 50,000 characters
+    // unless told otherwise.
+    @Test
+    void aLineTooLongForAMemberNameFailsAloneToo() {
+        String line = "x".repeat(60_000);
+        try (InternetData client = client()) {
+            Map<String, BatchResult> answers = client.lookupBatch(List.of("8.8.8.8", line, "1.1.1.1"));
+
+            assertTrue(answers.get("8.8.8.8").isSuccess(), answers.get("8.8.8.8").toString());
+            assertTrue(answers.get("1.1.1.1").isSuccess(), answers.get("1.1.1.1").toString());
+            assertEquals(400, answers.get(line).error().orElseThrow().statusCode().orElseThrow());
+            assertEquals(1, sizes.size(), sizes.toString());
         }
     }
 
