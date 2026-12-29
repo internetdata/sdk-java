@@ -4,6 +4,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.Test;
 
@@ -13,6 +15,7 @@ import java.io.StringWriter;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.ServerSocket;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -115,6 +118,30 @@ class LoginInBaseUrlTest {
         }
         assertEquals(List.of("/8.8.8.8 [Bearer k]", "/myip [Bearer k]", "/batch [Bearer k]",
                 "/api/v2/database/list [Bearer k]", "/api/v2/database/download [Bearer k]", "/file null"), sent);
+    }
+
+    // A raw /, ? or # in a password ends the host early, and the key would go to what is left of it.
+    @Test
+    void aPasswordThatEndsTheHostEarlyIsRefused() throws IOException {
+        JsonNode cases = new ObjectMapper().readTree(Path.of("testdata", "testdata.json").toFile())
+                .get("baseUrlLogin");
+        for (JsonNode url : cases.get("refused")) {
+            IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
+                    () -> InternetData.builder().baseUrl(url.asText()), url.asText());
+            for (String part : List.of("alice", "123", "456", "12/3", "api.internetdata.io")) {
+                assertFalse(e.getMessage().contains(part), e.getMessage());
+            }
+            assertEquals(null, e.getCause(), "a cause would quote the URL");
+        }
+        for (JsonNode url : cases.get("accepted")) {
+            InternetData.builder().baseUrl(url.asText()).build().close();
+        }
+        // A literal @ is taken where it opens a later segment that could name no host.
+        InternetData.builder().baseUrl("https://proxy.example.test/v1/@edge").build().close();
+        for (String url : List.of("https://proxy.example.test/v1/a@b", "https://proxy.example.test/v1/@a@b",
+                "https://proxy.example.test/@edge", "https://user:pw@proxy.example.test/v1?to=@x")) {
+            assertThrows(IllegalArgumentException.class, () -> InternetData.builder().baseUrl(url), url);
+        }
     }
 
     @Test

@@ -1001,7 +1001,8 @@ public final class InternetData implements AutoCloseable {
          * Where the API is served. Default {@value InternetData#DEFAULT_BASE_URL}.
          *
          * <p>An http or https URL with a host: anything else is refused here, where a call would
-         * otherwise fail with the JDK's own error.
+         * otherwise fail with the JDK's own error. So is an {@code @} past the host, which a password
+         * holding a raw {@code /}, {@code ?} or {@code #} leaves there, the host read short.
          *
          * <p>A trailing slash is dropped. Every path this client appends begins with one, and a
          * doubled slash is a different path to the server: production answers it with a redirect,
@@ -1033,11 +1034,34 @@ public final class InternetData implements AutoCloseable {
                 throw new IllegalArgumentException(
                         "baseUrl must be an http or https URL with a host, such as " + DEFAULT_BASE_URL);
             }
+            if (holdsSplitLogin(uri)) {
+                throw new IllegalArgumentException("baseUrl holds an @ past its host: in a password write /, ? "
+                        + "and # as %2F, %3F and %23, and in a path write @ as %40");
+            }
             // The JDK accepts one, and fails only once a request is sent.
             if (uri.getPort() > 0xffff) {
                 throw new IllegalArgumentException("baseUrl's port is past 65535");
             }
             return baseUrl;
+        }
+
+        // A password holding a raw /, ? or # ends the host early: https://alice:123/456@host names the
+        // host alice and port 123, and the key would go there. An @ past the host is taken only where it
+        // opens a later path segment that could name no host, as in /v1/@edge.
+        private static boolean holdsSplitLogin(URI uri) {
+            String rest = uri.getRawQuery() + " " + uri.getRawFragment();
+            if (rest.indexOf('@') >= 0) {
+                return true;
+            }
+            // Split on the slashes, the first segment is at 1: the path is empty or begins with one.
+            String[] segments = uri.getRawPath().split("/", -1);
+            for (int i = 1; i < segments.length; i++) {
+                int at = segments[i].lastIndexOf('@');
+                if (at >= 0 && (i == 1 || at > 0 || segments[i].indexOf('.') >= 0 || segments[i].indexOf(':') >= 0)) {
+                    return true;
+                }
+            }
+            return false;
         }
 
         /** Pass {@code false} to disable caching. */
