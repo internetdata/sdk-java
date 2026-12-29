@@ -83,6 +83,7 @@ What each release changed for you, newest first. Each line is a commit's summary
 - Batches: a line past 50,000 characters no longer fails its whole request ([`414bccf`](https://github.com/internetdata/sdk-java/commit/414bccf7c4ae278367abc1df2150e7facb5c43f2))
 - Send a lone surrogate in a user agent as U+FFFD ([`64fe6a6`](https://github.com/internetdata/sdk-java/commit/64fe6a6e145b59fc3e2a4a93f13517ffc6ff5499))
 - Batches: refuse a user agent too long for a request once, sending nothing ([`9139da4`](https://github.com/internetdata/sdk-java/commit/9139da43d8b281e6581f97626abcc9d7c5fa7ac2))
+- isBogon: an IPv4 address with a leading zero is no address, so no bogon ([`cbcdf57`](https://github.com/internetdata/sdk-java/commit/cbcdf57d359f750958da0ad77859b0b557aedbe1))
 
 ## 4.0.0 - 2026-12-01
 
