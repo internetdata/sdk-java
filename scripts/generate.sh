@@ -125,6 +125,19 @@ if grep -rn 'readAllBytes())' src/main/java/io/internetdata/api src/main/java/io
     exit 1
 fi
 
+# The generator prints every member, so a logged answer held a token, a device code or an API key.
+for secret in TokenResponse:accessToken TokenResponse:refreshToken TokenResponse:apikey \
+        DeviceAuthorization:deviceCode ; do
+    model="src/main/java/io/internetdata/model/${secret%:*}.java"
+    member="${secret#*:}"
+    hidden="append(${member} == null ? \"null\" : \"[hidden]\")"
+    sed -i "s|append(toIndentedString(${member}))|${hidden}|" "$model"
+    if ! grep -qF "$hidden" "$model" ; then
+        echo "could not hide ${member} in ${model}'s toString: its line changed shape" >&2
+        exit 1
+    fi
+done
+
 rm -rf .gen
 echo "regenerated src/main/java/io/internetdata/{internal,api,model} from spec/openapi.yaml"
 grep -m1 '^  version:' spec/openapi.yaml

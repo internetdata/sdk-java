@@ -181,6 +181,39 @@ class OauthTest {
         }
     }
 
+    // A logged token answer must hold neither token nor the API key.
+    @Test
+    void printingATokenResponseShowsNoTokenAndNoApiKey() {
+        OauthStub http = OauthStub.answering(Answer.of(200, "{\"access_token\": \"mo_at_printed\", "
+                + "\"token_type\": \"Bearer\", \"expires_in\": 3600, \"refresh_token\": \"mo_rt_printed\", "
+                + "\"scope\": \"apikeys.use\", \"mslm:apikey_id\": \"k1\", \"mslm:apikey\": \"mk_printed\"}"),
+                Answer.of(200, "{\"access_token\": \"mo_at_2\", \"token_type\": \"Bearer\", \"expires_in\": 3600}"));
+        try (InternetData client = clientOn(http).build()) {
+            TokenResponse token = client.oauth().exchangeDeviceCode(CLIENT_ID, "mo_dc_print");
+
+            String printed = token.toString();
+            assertFalse(printed.contains("printed"), printed);
+            assertTrue(printed.contains("accessToken: [hidden]") && printed.contains("refreshToken: [hidden]")
+                    && printed.contains("apikey: [hidden]"), printed);
+            assertTrue(printed.contains("scope: apikeys.use") && printed.contains("apikeyId: k1"), printed);
+            assertEquals("mk_printed", token.getApikey(), "the value is still read");
+            // One the answer left out reads as absent, not as hidden.
+            assertTrue(client.oauth().exchangeRefreshToken(CLIENT_ID, "mo_rt_print").toString()
+                    .contains("apikey: null"));
+        }
+    }
+
+    // Whoever holds the device code collects the tokens once the person approves.
+    @Test
+    void printingADeviceAuthorizationShowsNoDeviceCode() {
+        DeviceAuthorization device = new DeviceAuthorization().deviceCode("mo_dc_printed").userCode("BCDF-GHJK");
+
+        String printed = device.toString();
+        assertFalse(printed.contains("printed"), printed);
+        assertTrue(printed.contains("deviceCode: [hidden]") && printed.contains("userCode: BCDF-GHJK"), printed);
+        assertEquals("mo_dc_printed", device.getDeviceCode(), "the value is still read");
+    }
+
     // The generated model starts a list empty; a list the server left out must still read as absent.
     @Test
     void aMetadataListTheServerLeftOutIsAbsentNotEmpty() {

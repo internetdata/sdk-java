@@ -242,7 +242,7 @@ public class DeviceAuthorization {
   public String toString() {
     StringBuilder sb = new StringBuilder();
     sb.append("class DeviceAuthorization {\n");
-    sb.append("    deviceCode: ").append(toIndentedString(deviceCode)).append("\n");
+    sb.append("    deviceCode: ").append(deviceCode == null ? "null" : "[hidden]").append("\n");
     sb.append("    userCode: ").append(toIndentedString(userCode)).append("\n");
     sb.append("    verificationUri: ").append(toIndentedString(verificationUri)).append("\n");
     sb.append("    verificationUriComplete: ").append(toIndentedString(verificationUriComplete)).append("\n");

@@ -272,13 +272,13 @@ public class TokenResponse {
   public String toString() {
     StringBuilder sb = new StringBuilder();
     sb.append("class TokenResponse {\n");
-    sb.append("    accessToken: ").append(toIndentedString(accessToken)).append("\n");
+    sb.append("    accessToken: ").append(accessToken == null ? "null" : "[hidden]").append("\n");
     sb.append("    tokenType: ").append(toIndentedString(tokenType)).append("\n");
     sb.append("    expiresIn: ").append(toIndentedString(expiresIn)).append("\n");
-    sb.append("    refreshToken: ").append(toIndentedString(refreshToken)).append("\n");
+    sb.append("    refreshToken: ").append(refreshToken == null ? "null" : "[hidden]").append("\n");
     sb.append("    scope: ").append(toIndentedString(scope)).append("\n");
     sb.append("    apikeyId: ").append(toIndentedString(apikeyId)).append("\n");
-    sb.append("    apikey: ").append(toIndentedString(apikey)).append("\n");
+    sb.append("    apikey: ").append(apikey == null ? "null" : "[hidden]").append("\n");
     sb.append("}");
     return sb.toString();
   }
