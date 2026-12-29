@@ -142,6 +142,37 @@ class BatchBodyLimitTest {
         }
     }
 
+    // No request can hold such an agent, so one for the whole batch is refused here, once, rather
+    // than by the API once for every address.
+    @Test
+    void aUserAgentNoBodyCanHoldIsRefusedOnceWithNothingSent() {
+        List<String> ips = addresses(20);
+        try (InternetData client = client()) {
+            Map<String, BatchResult> answers = client.lookupBatch(ips,
+                    new BatchOptions().userAgent("a".repeat(LIMIT)));
+
+            assertEquals(List.of(), sizes, "nothing is sent");
+            InternetDataException first = answers.get(ips.get(0)).error().orElseThrow();
+            assertEquals(ErrorKind.BAD_REQUEST, first.kind());
+            assertTrue(first.getMessage().contains("user agent is too long"), first.getMessage());
+            ips.forEach(ip -> assertSame(first, answers.get(ip).error().orElseThrow(), ip));
+        }
+    }
+
+    // An address with an agent of its own that fits still goes, and a bogon needs no request.
+    @Test
+    void anAgentTooLongCostsOnlyTheAddressesThatWouldCarryIt() {
+        try (InternetData client = client()) {
+            Map<String, BatchResult> answers = client.lookupBatch(List.of("8.8.8.8", "1.1.1.1", "10.0.0.1"),
+                    new BatchOptions().userAgent("a".repeat(LIMIT)).userAgents(Map.of("1.1.1.1", "curl/8.0")));
+
+            assertEquals(ErrorKind.BAD_REQUEST, answers.get("8.8.8.8").error().orElseThrow().kind());
+            assertTrue(answers.get("1.1.1.1").isSuccess(), answers.get("1.1.1.1").toString());
+            assertTrue(answers.get("10.0.0.1").isSuccess());
+            assertEquals(1, sizes.size(), sizes.toString());
+        }
+    }
+
     // Each of these characters is six bytes or more in the body, so a count of characters would
     // not split them.
     @Test

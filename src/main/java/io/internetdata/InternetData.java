@@ -511,10 +511,16 @@ public final class InternetData implements AutoCloseable {
         // batch's answer.
         Map<Key, CompletableFuture<Result>> joined = new LinkedHashMap<>();
         Map<Key, CompletableFuture<Result>> boarded = new HashMap<>();
+        BatchResult agentTooLong = BatchResult.failed(new InternetDataException(
+                ErrorKind.BAD_REQUEST, "the user agent is too long for a request"));
         for (Key key : unique) {
             // What is no address is sent, so the API's refusal comes back under it.
             if (Bogon.isAddress(key.ip()) && Bogon.isBogon(key.ip())) {
                 answers.put(key, BatchResult.found(Result.bogon(key.ip())));
+                continue;
+            }
+            if (noBodyHoldsAgent(key)) {
+                answers.put(key, agentTooLong);
                 continue;
             }
             if (cache != null) {
@@ -592,6 +598,14 @@ public final class InternetData implements AutoCloseable {
             out.add(List.copyOf(round.subList(from, round.size())));
         }
         return out;
+    }
+
+    // Whether the agent alone puts a request for this address past what the API reads, so every such
+    // request would be refused. An address too long by itself is still sent, for the API to refuse.
+    private boolean noBodyHoldsAgent(Key key) {
+        return key.agent() != null
+                && BATCH_ENVELOPE.length() + entryBytes(key) > BATCH_MAX_BYTES
+                && BATCH_ENVELOPE.length() + jsonBytes(key.ip()) + 1 <= BATCH_MAX_BYTES;
     }
 
     // What one address adds to a body: its text and a comma in `ips`, and the text again beside its
