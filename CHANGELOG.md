@@ -76,6 +76,13 @@ What each release changed for you, newest first. Each line is a commit's summary
 - Keep over-long batch lines from failing the addresses sent with them ([`71c652d`](https://github.com/internetdata/sdk-java/commit/71c652d9c9e0cea7b0bd2dbc3a786268e45418d5))
 - Fail a download link that is no whole http(s) URL as a server error ([`c8d3818`](https://github.com/internetdata/sdk-java/commit/c8d3818ab1f806c68771e470502d941718bff8dd))
 - Middleware: no lookup failure throws out of evaluate ([`8370cc2`](https://github.com/internetdata/sdk-java/commit/8370cc26545d6df82cf6303f7ef45889b4b37e1b))
+- Middleware: recognize three more crawlers ([`ea4644e`](https://github.com/internetdata/sdk-java/commit/ea4644edad725654d2db31482ed7fa8fac50e3a4))
+- Middleware: read a visitor's address written with its port ([`d65dac7`](https://github.com/internetdata/sdk-java/commit/d65dac7f7194aaeaf50ac7c8bcb3ec660e415678))
+- Builder: refuse a base URL whose password holds a raw /, ? or # ([`7ce476d`](https://github.com/internetdata/sdk-java/commit/7ce476d48c61692810f6c87f6b4a7f324945edd2))
+- Keep tokens, the device code and the API key out of printed answers ([`89511c6`](https://github.com/internetdata/sdk-java/commit/89511c680cbc92629ab7668578e3b53d791927bd))
+- Batches: a line past 50,000 characters no longer fails its whole request ([`414bccf`](https://github.com/internetdata/sdk-java/commit/414bccf7c4ae278367abc1df2150e7facb5c43f2))
+- Send a lone surrogate in a user agent as U+FFFD ([`64fe6a6`](https://github.com/internetdata/sdk-java/commit/64fe6a6e145b59fc3e2a4a93f13517ffc6ff5499))
+- Batches: refuse a user agent too long for a request once, sending nothing ([`9139da4`](https://github.com/internetdata/sdk-java/commit/9139da43d8b281e6581f97626abcc9d7c5fa7ac2))
 
 ## 4.0.0 - 2026-12-01
 
