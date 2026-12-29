@@ -20,6 +20,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Function;
 import java.util.function.LongSupplier;
+import java.util.regex.Pattern;
 
 /**
  * The framework-agnostic half of a web middleware: resolve a client address, classify it, and
@@ -36,6 +37,10 @@ public final class Core<R> {
     private static final System.Logger LOG = System.getLogger("io.internetdata");
     // What the warning about a non-public client address is remembered as.
     private static final String NOT_PUBLIC = "not-public";
+    // Longer than any address in brackets with its zone and port.
+    private static final int LONGEST_WITH_PORT = 128;
+    private static final Pattern DOTTED_QUAD = Pattern.compile("[0-9]{1,3}(\\.[0-9]{1,3}){3}");
+    private static final Pattern PORT = Pattern.compile(":[0-9]{1,5}");
     // The most often a kind of failed lookup is logged: a site whose lookups fail sees every request
     // fail the same way, and one line a request would be an outage of its own.
     private static final long FAILURE_LOG_EVERY = Duration.ofMinutes(1).toNanos();
@@ -162,7 +167,7 @@ public final class Core<R> {
             return null;
         }
         String resolved = selector.apply(request);
-        String read = resolved == null ? "" : resolved.trim();
+        String read = resolved == null ? "" : withoutPort(resolved.trim());
         // The client answers a zoned bogon itself, under the text as read.
         boolean bogon = Bogon.isBogon(read);
         String ip = bogon ? read : withoutZone(read);
@@ -222,6 +227,27 @@ public final class Core<R> {
     private Lookup failed(String ip, InternetDataException error, boolean agentWithheld) {
         logFailure(error);
         return new Lookup(options.failClosed, ip, null, error, agentWithheld);
+    }
+
+    // Some proxies write a visitor's address with its port, 45.83.91.1:51234 or [2001:db8::1]:443,
+    // which is no address: its lookup failed and the request was let through. A bare IPv6 address has
+    // colons of its own and is read whole. A visitor can write any length, so length is checked first.
+    private static String withoutPort(String text) {
+        if (text.length() > LONGEST_WITH_PORT) {
+            return text;
+        }
+        if (text.startsWith("[")) {
+            int close = text.indexOf(']');
+            if (close < 0 || (close != text.length() - 1 && !PORT.matcher(text.substring(close + 1)).matches())) {
+                return text;
+            }
+            String v6 = text.substring(1, close);
+            return v6.indexOf(':') < 0 ? text : CrawlerAgents.unmapped(v6);
+        }
+        int colon = text.indexOf(':');
+        boolean ported = colon > 0 && DOTTED_QUAD.matcher(text.substring(0, colon)).matches()
+                && PORT.matcher(text.substring(colon)).matches();
+        return ported ? text.substring(0, colon) : text;
     }
 
     // A peer can read off a socket with its zone (RFC 4007), which names an interface on this host and

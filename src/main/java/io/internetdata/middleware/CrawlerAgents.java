@@ -6,6 +6,7 @@ import com.github.benmanes.caffeine.cache.Expiry;
 import com.github.benmanes.caffeine.cache.Ticker;
 import io.internetdata.Bogon;
 
+import java.net.Inet4Address;
 import java.net.InetAddress;
 import java.net.UnknownHostException;
 import java.nio.charset.StandardCharsets;
@@ -122,6 +123,20 @@ final class CrawlerAgents {
         // A lone surrogate, which only a header reader of the caller's own can return, has no UTF-8 and
         // failed the lookup with a raw exception: encoded and decoded, it is a question mark.
         return new String(agent.substring(0, end).getBytes(StandardCharsets.UTF_8), StandardCharsets.UTF_8);
+    }
+
+    // The IPv4 address an IPv4-mapped one carries, which is what the lookup asks about, and any other
+    // text as given.
+    static String unmapped(String ip) {
+        if (ip.length() > LONGEST_LITERAL || !LITERAL.matcher(ip).matches()) {
+            return ip;
+        }
+        try {
+            InetAddress address = InetAddress.getByName(ip);
+            return address instanceof Inet4Address ? address.getHostAddress() : ip;
+        } catch (UnknownHostException e) {
+            return ip;
+        }
     }
 
     // The one text a public address is remembered under, whatever its spelling (an IPv4-mapped one as

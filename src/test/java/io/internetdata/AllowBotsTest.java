@@ -155,7 +155,7 @@ class AllowBotsTest {
         Core<Req> core = core(anyOrigin("verified", null), new Options<Req>().allowBots(true)
                 .onWarn(warning -> { }));
         for (String ip : List.of("10.0.0.1", "127.0.0.1", "::1", "fe80::1%eth0", "::ffff:192.168.1.1",
-                "example.com", "256.1.1.1", "1.2.3", "1:2:3", "::g", "[2606:4700:4700::1111]",
+                "example.com", "256.1.1.1", "1.2.3", "1:2:3", "::g", "[2606:4700:4700::1111]x",
                 "2606:4700:4700::1111/64", "AS15169")) {
             core.evaluate(new Req(ip, GOOGLEBOT));
             assertEquals(0, remembered(core), ip);
@@ -168,7 +168,8 @@ class AllowBotsTest {
         StubHttpClient http = anyOrigin("verified", null);
         Core<Req> core = core(http, new Options<Req>().allowBots(true).onWarn(warning -> { }));
         List<String> forms = List.of("2001:4860:4801:10::1", "2001:4860:4801:10::1%eth0",
-                "2001:4860:4801:0010:0000:0000:0000:0001", "2001:4860:4801:10:0:0:0:1%2", "2001:4860:4801:10::1%x");
+                "2001:4860:4801:0010:0000:0000:0000:0001", "2001:4860:4801:10:0:0:0:1%2", "2001:4860:4801:10::1%x",
+                "[2001:4860:4801:10::1]:443");
         for (int i = 0; i < forms.size(); i++) {
             core.evaluate(new Req(forms.get(i), crawler(i)));
         }

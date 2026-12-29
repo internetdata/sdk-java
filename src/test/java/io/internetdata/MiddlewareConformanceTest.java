@@ -16,6 +16,9 @@ import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
 import java.lang.reflect.Field;
+import java.net.URI;
+import java.net.URLDecoder;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -23,6 +26,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Function;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -370,6 +374,77 @@ class MiddlewareConformanceTest {
                         .blockCondition(condition.getValue())
                         .onMissingField(Options.OnMissingField.THROW), request -> "8.8.8.8");
                 assertThrows(IllegalStateException.class, () -> throwing.evaluate("request"), condition.getKey());
+            }
+        }
+    }
+
+    // A proxy can write a visitor's address with its port, which every selector may hand over.
+    @Test
+    void corpusReadsAnAddressWrittenWithItsPort() {
+        JsonNode section = middleware.get("forwardedPort");
+        Map<String, Object> condition = toCondition(section.get("condition"));
+        for (JsonNode c : section.get("cases")) {
+            String name = c.get("name").asText();
+            String address = c.get("address").asText();
+            String asked = c.get("asked").asText();
+            // Every header holds the address, and so does the framework's own accessor.
+            Selectors<String> selectors = new Selectors<>(
+                    request -> new RequestView(header -> request, () -> request));
+            Map<String, Function<String, String>> readers = new LinkedHashMap<>();
+            readers.put("default", null);
+            readers.put("forwardedFor", selectors.forwardedFor(0));
+            readers.put("header", selectors.header("X-Real-IP"));
+            readers.put("own", request -> request);
+            readers.forEach((reader, selector) -> {
+                String what = name + " through " + reader;
+                StubHttpClient http = StubHttpClient.responding(
+                        path -> StubHttpClient.Route.ok(StubHttpClient.answer(asked, "\"is_vpn\": true")));
+                try (InternetData client = InternetData.builder().httpClient(http).retries(0).build()) {
+                    Core<String> core = new Core<>(new Options<String>().client(client)
+                            .blockCondition(condition).ipSelector(selector), selectors.defaultSelector());
+
+                    Lookup found = core.evaluate(address);
+
+                    assertEquals(section.get("expect").get("blocked").asBoolean(), found.isBlocked(), what);
+                    assertEquals(section.get("expect").get("requests").asInt(), http.calls.size(),
+                            what + " " + http.calls);
+                    assertEquals(asked, URLDecoder.decode(URI.create(http.calls.get(0)).getRawPath().substring(1),
+                            StandardCharsets.UTF_8), what);
+                    assertEquals(asked, found.ip().orElseThrow(), what);
+                }
+            });
+        }
+    }
+
+    @Test
+    void corpusReadsAPrivateAddressWrittenWithItsPort() {
+        JsonNode section = middleware.get("forwardedPort").get("private");
+        StubHttpClient http = answeringOne();
+        List<String> warnings = new ArrayList<>();
+        try (InternetData client = InternetData.builder().httpClient(http).build()) {
+            Core<String> core = behindAProxy(client, warnings);
+
+            Lookup found = core.evaluate(section.get("address").asText());
+
+            assertEquals(section.get("names").asText(), found.ip().orElseThrow());
+            assertEquals(section.get("requests").asInt(), http.calls.size(), http.calls.toString());
+            assertEquals(section.get("warnings").asInt(), warnings.size(), warnings.toString());
+            assertTrue(warnings.get(0).contains(section.get("names").asText() + ", which is not a public address"),
+                    warnings.get(0));
+        }
+    }
+
+    // What is not an address and its port stays as it stands, and however long it is, none is cut.
+    @Test
+    void onlyAnAddressAndItsPortAreReadApart() {
+        StubHttpClient http = StubHttpClient.of(Map.of());
+        try (InternetData client = InternetData.builder().httpClient(http).build()) {
+            Core<String> core = new Core<>(new Options<String>().client(client), request -> request);
+            String huge = "1".repeat(1 << 20);
+            for (String text : List.of("example.com:80", "8.8.8.8:123456", "8.8.8.8:", "8.8.8.8:8a",
+                    "8.8.8.8:\u0663", "[2001:4860:4860::8888]:", "[2001:4860:4860::8888]443",
+                    "[2001:4860:4860::8888", "[8.8.8.8]:443", "[]", huge + ":80", "[" + huge + ":]:80")) {
+                assertEquals(text, core.evaluate(text).ip().orElseThrow());
             }
         }
     }
