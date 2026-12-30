@@ -3,6 +3,7 @@ package io.internetdata;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -128,19 +129,49 @@ class LoginInBaseUrlTest {
         for (JsonNode url : cases.get("refused")) {
             IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
                     () -> InternetData.builder().baseUrl(url.asText()), url.asText());
-            for (String part : List.of("alice", "123", "456", "12/3", "api.internetdata.io")) {
+            for (String part : List.of("alice", "123", "456", "12/3", "gateway", "localhost",
+                    "api.internetdata.io")) {
                 assertFalse(e.getMessage().contains(part), e.getMessage());
             }
+            assertTrue(e.getMessage().contains("write a literal @ as %40"), e.getMessage());
             assertEquals(null, e.getCause(), "a cause would quote the URL");
         }
         for (JsonNode url : cases.get("accepted")) {
             InternetData.builder().baseUrl(url.asText()).build().close();
         }
-        // A literal @ is taken where it opens a later segment that could name no host.
-        InternetData.builder().baseUrl("https://proxy.example.test/v1/@edge").build().close();
-        for (String url : List.of("https://proxy.example.test/v1/a@b", "https://proxy.example.test/v1/@a@b",
-                "https://proxy.example.test/@edge", "https://user:pw@proxy.example.test/v1?to=@x")) {
-            assertThrows(IllegalArgumentException.class, () -> InternetData.builder().baseUrl(url), url);
+    }
+
+    // No path is exempt: whatever its shape, one holding an @ can be the tail of such a password.
+    @Test
+    void everyAtPastTheHostIsRefused() {
+        for (String url : List.of("https://proxy.example.test/v1/@edge", "https://proxy.example.test/v1/a@b",
+                "https://proxy.example.test/v1/@a@b", "https://proxy.example.test/@v1",
+                "https://proxy.example.test/v1@", "https://proxy.example.test//@edge",
+                "https://user:pw@proxy.example.test/v1?to=@x", "https://proxy.example.test/v1#@x",
+                "https://proxy.example.test?@", "https://alice://s3cret@proxy.example.test",
+                "https://alice:/s3cret@proxy.example.test", "https://ali/ce:s3cret@proxy.example.test",
+                "https://alice:s@3/cret@proxy.example.test", "http://[::1]/@edge/", "HTTPS://alice:12/@Gateway//",
+                // The part before the / is no port, or the parser refuses the text for another reason.
+                "https://alice:s3cret/x@proxy.example.test", "https://alice:s3 cret/x@proxy.example.test",
+                "https://alice:s3\\cret/x@proxy.example.test", "https://alice:12#3#s3cret@proxy.example.test",
+                "https:////@proxy.example.test")) {
+            IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
+                    () -> InternetData.builder().baseUrl(url), url);
+            assertTrue(e.getMessage().contains("write a literal @ as %40"), url + ": " + e.getMessage());
+            assertFalse(e.getMessage().contains("s3cret") || e.getMessage().contains("proxy.example"),
+                    e.getMessage());
+        }
+        // A parser that cannot read the text refuses it too, quoting none of it.
+        for (String url : List.of("https://alice:12\\3@gateway.example.test", "https://alice:12\t3@gateway.example.test",
+                "https://a@b@gateway.example.test", "https:alice@gateway.example.test")) {
+            IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
+                    () -> InternetData.builder().baseUrl(url), url);
+            assertFalse(e.getMessage().contains("alice") || e.getMessage().contains("gateway"), e.getMessage());
+            assertEquals(null, e.getCause(), "a cause would quote the URL");
+        }
+        for (String url : List.of("https://proxy.example.test/v1/%40edge", "https://user:p%40ss@proxy.example.test/",
+                "https://user:hunter2@proxy.example.test/v1")) {
+            InternetData.builder().baseUrl(url).build().close();
         }
     }
 
