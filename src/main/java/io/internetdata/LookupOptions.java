@@ -38,10 +38,12 @@ public class LookupOptions {
      * The {@code User-Agent} header of the request you are deciding on, sent as {@code user_agent}.
      * On a paid plan that includes it, the answer then carries {@link
      * Result#userAgent()}: the agent it names, and whether this address bears that out. Empty or
-     * null sends none. Sent whatever its length: the API reads its first 1024 characters. An answer
-     * for an agent is cached apart from the address's plain answer and from another agent's. A
-     * bogon is answered locally and carries none. Only {@code lookup}, {@code myIp} and a batch send
-     * one: the AS, domain and entitlement calls refuse it as {@link ErrorKind#BAD_REQUEST}.
+     * null sends none. Sent whatever its length: the API reads its first 1024 characters. A lookup
+     * and {@code myIp} carry it in the URL, where one of many kilobytes fails the call, so cut a
+     * visitor's header to 1,024 bytes before passing it. An answer for an agent is cached apart
+     * from the address's plain answer and from another agent's. A bogon is answered locally and
+     * carries none. Only {@code lookup}, {@code myIp} and a batch send one: the AS, domain and
+     * entitlement calls refuse it as {@link ErrorKind#BAD_REQUEST}.
      */
     public LookupOptions userAgent(String userAgent) {
         this.userAgent = userAgent;
