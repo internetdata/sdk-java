@@ -81,6 +81,22 @@ class ConditionTermsTest {
         assertEquals(List.of(), Condition.missingMembers(condition, served));
     }
 
+    // Each alternative of an any-of is walked, since any of them may name a member the others do not. An
+    // object served empty is a false flag's, so nothing inside one is missing.
+    @Test
+    void aPlanGapIsFoundInAnyAlternative() {
+        Result served = answered("\"is_vpn\": true, \"vpn\": {\"provider\": \"mullvad\"}");
+        assertEquals(List.of("location.city", "vpn.confidence"), Condition.missingMembers(List.of(Map.of(
+                "location", List.of(Map.of("country", "SE"), Map.of("city", "Vienna")),
+                "vpn", List.of(Map.of("provider", "nordvpn"), Map.of("confidence", "high")))), served)
+                .stream().sorted().toList());
+
+        Result nothing = answered("\"is_vpn\": false, \"vpn\": {}, \"pubproxy\": {}");
+        assertEquals(List.of(), Condition.missingMembers(List.of(Map.of(
+                "vpn", List.of(Map.of("confidence", "high")),
+                "pubproxy", List.of(Map.of("provider", "x")))), nothing));
+    }
+
     private static Result answered(String members) {
         StubHttpClient http = StubHttpClient.of(Map.of(IP,
                 StubHttpClient.Route.ok(StubHttpClient.answer(IP, members))));

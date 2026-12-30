@@ -75,7 +75,9 @@ public final class Condition {
         Map<String, Object> served = Served.of(result);
         List<String> missing = new ArrayList<>();
         for (Map<String, Object> one : conditions) {
-            collectMissing(one, served, "", missing);
+            for (Map.Entry<String, Object> entry : one.entrySet()) {
+                collectMissing(entry.getValue(), served.get(entry.getKey()), entry.getKey(), missing);
+            }
         }
         return missing;
     }
@@ -187,43 +189,40 @@ public final class Condition {
         return 1;
     }
 
-    private static void collectMissing(
-            Map<String, Object> condition, Map<?, ?> served, String prefix, List<String> missing) {
-        for (Map.Entry<String, Object> entry : condition.entrySet()) {
-            Object want = entry.getValue();
-            if (constraintCount(want) == 0) {
-                continue;
+    // `got` is the answer's member at `path`, null when it did not carry one. Each alternative of an
+    // any-of is walked, since any of them may name a member the others do not.
+    private static void collectMissing(Object want, Object got, String path, List<String> missing) {
+        if (constraintCount(want) == 0) {
+            return;
+        }
+        if (got == null) {
+            if (!missing.contains(path)) {
+                missing.add(path);
             }
-            String path = prefix + entry.getKey();
-            if (!served.containsKey(entry.getKey())) {
-                if (!missing.contains(path)) {
-                    missing.add(path);
-                }
-                continue;
+            return;
+        }
+        if (want instanceof Collection<?> anyOf) {
+            for (Object entry : anyOf) {
+                collectMissing(entry, got, path, missing);
             }
-            Object got = served.get(entry.getKey());
-            // A served list is never missing, and an object served empty is a real answer.
-            if (!(want instanceof Map<?, ?> nested) || got instanceof List<?>
-                    || got instanceof Map<?, ?> blank && isEmpty(blank)) {
-                continue;
-            }
-            @SuppressWarnings("unchecked")
-            Map<String, Object> typed = (Map<String, Object>) nested;
-            // A number, a string or a flag holds no members, so every term inside one is missing.
-            Map<?, ?> members = got instanceof Map<?, ?> object ? object : Collections.emptyMap();
-            collectMissing(typed, members, path + ".", missing);
+            return;
+        }
+        // A served list is never missing, and an object served empty is a real answer.
+        if (!(want instanceof Map<?, ?> nested) || got instanceof List<?> || isEmpty(got)) {
+            return;
+        }
+        // A number, a string or a flag holds no members, so every term inside one is missing.
+        Map<?, ?> members = got instanceof Map<?, ?> object ? object : Collections.emptyMap();
+        for (Map.Entry<?, ?> entry : nested.entrySet()) {
+            collectMissing(entry.getValue(), members.get(entry.getKey()), path + "." + entry.getKey(), missing);
         }
     }
 
     // The generator starts a model's optional list empty, so a detail object served as {} comes
     // back holding one: an object is empty when it holds nothing else.
-    private static boolean isEmpty(Map<?, ?> object) {
-        for (Object value : object.values()) {
-            if (!(value instanceof Collection<?> list && list.isEmpty())) {
-                return false;
-            }
-        }
-        return true;
+    private static boolean isEmpty(Object got) {
+        return got instanceof Map<?, ?> object && object.values().stream()
+                .allMatch(value -> value instanceof Collection<?> list && list.isEmpty());
     }
 
     private static boolean matchesObject(Map<String, Object> condition, Object value) {
