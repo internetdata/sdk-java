@@ -45,7 +45,7 @@ What each release changed for you, newest first. Each line is a commit's summary
 - Word a capped answer as the organization's quota being used up ([`a8fb1e7`](https://github.com/internetdata/sdk-java/commit/a8fb1e704dc174510f928a02da51a3ee6e156198))
 - An empty error message falls back to the API's rc ([`ab796ff`](https://github.com/internetdata/sdk-java/commit/ab796ff93a14929624d0a4036451bc82047dd5be))
 - Refuse an answer with anything after it but whitespace ([`403eb99`](https://github.com/internetdata/sdk-java/commit/403eb9916026aab710f61a887c9d23a9a3c734af))
-- Read an AS number above 2^31 in a prefix's other_origins ([`7fc92bf`](https://github.com/internetdata/sdk-java/commit/7fc92bf98790845f30f0ba69c721ec6b70f287d7))
+- Read an AS number above 2^31 in a prefix's other_origins, so `getOtherOrigins()` is a `List<Long>` where it was a `List<Integer>` ([`7fc92bf`](https://github.com/internetdata/sdk-java/commit/7fc92bf98790845f30f0ba69c721ec6b70f287d7))
 - Raise Jackson to 2.23.1 ([`d9cff45`](https://github.com/internetdata/sdk-java/commit/d9cff4599a9cc3a88a16a089dd38758bf8dff91e))
 - Middleware: a bound with a NaN limit is refused when the middleware is built ([`e776ce2`](https://github.com/internetdata/sdk-java/commit/e776ce29df7edf3d6cc6cbe4cc51a56460be82eb))
 - Middleware: a bound written as a plain map is refused when built ([`aea32b5`](https://github.com/internetdata/sdk-java/commit/aea32b5cc33c6c89ae0d25c5be7b14e2d049d9dd))
@@ -84,6 +84,10 @@ What each release changed for you, newest first. Each line is a commit's summary
 - Send a lone surrogate in a user agent as U+FFFD ([`64fe6a6`](https://github.com/internetdata/sdk-java/commit/64fe6a6e145b59fc3e2a4a93f13517ffc6ff5499))
 - Batches: refuse a user agent too long for a request once, sending nothing ([`9139da4`](https://github.com/internetdata/sdk-java/commit/9139da43d8b281e6581f97626abcc9d7c5fa7ac2))
 - isBogon: an IPv4 address with a leading zero is no address, so no bogon ([`cbcdf57`](https://github.com/internetdata/sdk-java/commit/cbcdf57d359f750958da0ad77859b0b557aedbe1))
+- Builder: refuse every @ past the base URL's host ([`762d73c`](https://github.com/internetdata/sdk-java/commit/762d73ca77373ab615ebe5ab5639ff8706eb3db3))
+- Lookup: refuse a "::" that stands for no group ([`64e814a`](https://github.com/internetdata/sdk-java/commit/64e814a5af46312fe5b716ef475d849393cba8ac))
+- Middleware: report a plan gap in any alternative of a condition ([`d58cd98`](https://github.com/internetdata/sdk-java/commit/d58cd982eaa0137f81e67756332964d18d60afc0))
+- Middleware: recognize more crawlers ([`38d581a`](https://github.com/internetdata/sdk-java/commit/38d581ac6f6fb3d72702fcdc8a56f7d2137752b0))
 
 ## 4.0.0 - 2026-12-01
 
