@@ -1,6 +1,8 @@
 package io.internetdata;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.fasterxml.jackson.databind.JsonNode;
@@ -302,6 +304,27 @@ class Ipv6SpellingTest {
         want.put("1:2:3:4:5:6:7::8", "1:2:3:4:5:6:7::8");
         want.put("2606:4700:4700:0:0:0:0:1111%eth0", "2606:4700:4700:0:0:0:0:1111%eth0");
         want.forEach((ip, text) -> assertEquals(text, Bogon.canonical(ip), ip));
+    }
+
+    // "::" stands for at least one group. A text where it stands for none is no address, which the API
+    // refuses, so it is neither answered here as private nor looked up as the address beside it.
+    @Test
+    void aDoubleColonStandingForNoGroupIsNoAddress() {
+        List<String> texts = List.of("1:2:3:4::5:6:7:8", "1:2:3:4:5:6:7::8", "0:0:0:0::0:0:0:1",
+                "fe80:0:0:0::0:0:0:1%eth0", "0:0:0:0:0::ffff:10.0.0.1", "1:2:3:4:5:6::1.2.3.4");
+        try (InternetData client = client().build()) {
+            for (String text : texts) {
+                assertFalse(client.isBogon(text), text);
+                InternetDataException e = assertThrows(InternetDataException.class, () -> client.lookup(text), text);
+                assertEquals(ErrorKind.BAD_REQUEST, e.kind(), text);
+                assertTrue(e.statusCode().isEmpty(), text);
+            }
+            assertEquals(List.of(), new ArrayList<>(seen));
+            // A batch sends such an entry as passed, for the API to refuse.
+            client.lookupBatch(List.of("0:0:0:0::0:0:0:1"));
+        }
+        assertEquals(List.of("0:0:0:0::0:0:0:1"), texts(seen.get(0).batch().get("ips")));
+        assertTrue(Bogon.isBogon("0:0:0::0:0:0:1"), "one group left for the run");
     }
 
     @Test

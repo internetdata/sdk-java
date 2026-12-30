@@ -94,8 +94,7 @@ public final class Bogon {
             return ip;
         }
         BigInteger a = parseV6(ip);
-        // parseV6 also reads a "::" that stands for no group, which no address spells.
-        if (a == null || (ip.contains("::") && groupsSpelled(ip) > 7)) {
+        if (a == null) {
             return ip;
         }
         int[] group = new int[8];
@@ -131,15 +130,6 @@ public final class Bogon {
             out.append(Integer.toHexString(group[i]));
         }
         return out.toString();
-    }
-
-    // The groups a text writes out, a trailing IPv4 address being two.
-    private static int groupsSpelled(String ip) {
-        int groups = 0;
-        for (String field : splitFields(ip)) {
-            groups += field.indexOf('.') >= 0 ? 2 : 1;
-        }
-        return groups;
     }
 
     private static boolean contains(List<Range> ranges, BigInteger addr) {
@@ -244,7 +234,8 @@ public final class Bogon {
             List<String> head = splitFields(a.substring(0, run));
             List<String> tail = splitFields(a.substring(run + 2));
             int fill = 8 - head.size() - tail.size();
-            if (fill < 0) {
+            // A "::" stands for at least one group: with all eight written out, it is no address.
+            if (fill < 1) {
                 return null;
             }
             field = new ArrayList<>(8);
