@@ -23,6 +23,10 @@ implementation 'io.internetdata:internetdata:4.1.0'
 
 Requires Java 17 or newer. HTTP is the JDK's own `java.net.http.HttpClient`, so there is no third-party HTTP stack to reconcile with yours.
 
+**Upgrading to 4.1.0**
+
+`AsnPrefix.getOtherOrigins()` now returns `List<Long>` so an AS number above 2,147,483,647 no longer fails the lookup. If you read or set those values as `Integer`, switch to `Long` and recompile before upgrading.
+
 ## Usage
 
 **Start with a free API key**, no card needed: create one in the [console](https://app.internetdata.io/?utm_source=readme&utm_medium=referral&utm_campaign=sdk-java) and pass it in. A free key answers the basics on its organization's quota: the Tor, relay and anycast flags, the hostname, `location` to the country and `asn` without its `type`, an AS's registry row, and a domain's registration and record-type flags. Past the quota, each lookup raises `QUOTA_EXCEEDED` until the quota resets. A paid plan answers more, the company and its abuse contact, the VPN and proxy flags, the city, WHOIS, the services and a domain's records among them, at the volume you need ([pricing](https://internetdata.io/pricing?utm_source=readme&utm_medium=referral&utm_campaign=sdk-java)).

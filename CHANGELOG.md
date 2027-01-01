@@ -4,6 +4,10 @@ What each release changed for you, newest first. Each line is a commit's summary
 
 ## 4.1.0 - 2027-01-01
 
+### Breaking changes
+
+- Read an AS number above 2^31 in a prefix's other_origins, so `getOtherOrigins()` is a `List<Long>` where it was a `List<Integer>` ([`7fc92bf`](https://github.com/internetdata/sdk-java/commit/7fc92bf98790845f30f0ba69c721ec6b70f287d7))
+
 ### Features
 
 - Send a visitor's user agent with a lookup or a batch ([`e9df8d6`](https://github.com/internetdata/sdk-java/commit/e9df8d6c73450c41a729562bc790884561398dc9))
@@ -45,7 +49,6 @@ What each release changed for you, newest first. Each line is a commit's summary
 - Word a capped answer as the organization's quota being used up ([`a8fb1e7`](https://github.com/internetdata/sdk-java/commit/a8fb1e704dc174510f928a02da51a3ee6e156198))
 - An empty error message falls back to the API's rc ([`ab796ff`](https://github.com/internetdata/sdk-java/commit/ab796ff93a14929624d0a4036451bc82047dd5be))
 - Refuse an answer with anything after it but whitespace ([`403eb99`](https://github.com/internetdata/sdk-java/commit/403eb9916026aab710f61a887c9d23a9a3c734af))
-- Read an AS number above 2^31 in a prefix's other_origins, so `getOtherOrigins()` is a `List<Long>` where it was a `List<Integer>` ([`7fc92bf`](https://github.com/internetdata/sdk-java/commit/7fc92bf98790845f30f0ba69c721ec6b70f287d7))
 - Raise Jackson to 2.23.1 ([`d9cff45`](https://github.com/internetdata/sdk-java/commit/d9cff4599a9cc3a88a16a089dd38758bf8dff91e))
 - Middleware: a bound with a NaN limit is refused when the middleware is built ([`e776ce2`](https://github.com/internetdata/sdk-java/commit/e776ce29df7edf3d6cc6cbe4cc51a56460be82eb))
 - Middleware: a bound written as a plain map is refused when built ([`aea32b5`](https://github.com/internetdata/sdk-java/commit/aea32b5cc33c6c89ae0d25c5be7b14e2d049d9dd))
