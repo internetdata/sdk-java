@@ -13,12 +13,12 @@ It looks up what every InternetData database says about an IP address, an AS or 
 <dependency>
     <groupId>io.internetdata</groupId>
     <artifactId>internetdata</artifactId>
-    <version>4.0.0</version>
+    <version>4.1.0</version>
 </dependency>
 ```
 
 ```groovy
-implementation 'io.internetdata:internetdata:4.0.0'
+implementation 'io.internetdata:internetdata:4.1.0'
 ```
 
 Requires Java 17 or newer. HTTP is the JDK's own `java.net.http.HttpClient`, so there is no third-party HTTP stack to reconcile with yours.
@@ -43,7 +43,7 @@ Build the client once and keep it. It owns a connection pool, a cache and a thre
 
 ### A paid plan's fields
 
-A paid plan answers more: `is_vpn`, the four proxy flags, `is_hosting`, `is_cdn`, the bot, carrier, satellite and service flags, `is_place`, the detail behind each flag (`bot` names whose bot uses the address, `place` which place the range serves), the city and coordinates, the company and its abuse contact, whois and more, each on a plan that includes it.
+A paid plan answers more: `is_vpn`, the five proxy flags, `is_hosting`, `is_cdn`, the bot, carrier, satellite and service flags, `is_place`, the detail behind each flag (`bot` names whose bot uses the address, `place` which place the range serves), the city and coordinates, the company and its abuse contact, whois and more, each on a plan that includes it.
 
 ```java
 Result result = client.lookup("146.70.116.130");
@@ -52,13 +52,15 @@ System.out.println(result.vpn().get().getProvider());     // the VPN service, on
 System.out.println(result.location().getCity());          // null on a plan that does not include it
 ```
 
-`isPlace()` (`is_place`) says on a paid plan whether the address's range serves a place, such as an airport, a hotel or a campus, and `place()` (`place`) names it on a paid plan that includes it: `getCategory()`, `getName()`, `getBrand()`, `getCity()`, `getCountry()`, `getIata()` and `getConfidence()`, and the place's own `getLatitude()` and `getLongitude()`, which are `null` where the API does not know them, never 0.
+`isIspproxy()` (`is_ispproxy`) tells you whether the address is an ISP proxy. On a paid plan that includes the details, read them with `ispproxy()`.
+
+`isPlace()` (`is_place`) tells you on a paid plan whether the address's range serves a place, such as an airport, a hotel or a campus. On a plan that includes the details, `place()` gives you `getCategory()`, `getName()`, `getBrand()`, `getCity()`, `getRegion()`, `getCountry()`, `getIata()` and `getConfidence()`. Check `getCoordPrecision()` to see what `getLatitude()` and `getLongitude()` point to (`place`, `address`, `postal_code` or `city`). For a place that moves, both coordinates are `null`.
 
 ```java
 Result result = client.lookup("37.218.227.5");
 System.out.println(result.isPlace());                             // Optional[true], on a paid plan
 System.out.println(result.place().get().getName());               // the place's name, on a paid plan that includes it
-System.out.println(result.place().get().getLatitude());           // a Double, or null where the place's point is not known
+System.out.println(result.place().get().getLatitude());           // a Double, or null for a place that moves
 ```
 
 ### AS numbers and domains
@@ -67,13 +69,29 @@ System.out.println(result.place().get().getLatitude());           // a Double, o
 AsnResult asn = client.lookupAsn(9009);
 System.out.println(asn.name());                           // M247 Europe SRL
 System.out.println(asn.prefixes());                       // what it announces, on a paid plan
+System.out.println(asn.reverseAsn());                     // the domains it hosts
 
 DomainResult domain = client.lookupDomain("example.com");
 System.out.println(domain.isRegistered());                // true
 System.out.println(domain.dns());                         // its records, on a paid plan
+System.out.println(domain.reverseIp());                   // other domains on the same addresses
+System.out.println(domain.company());                     // the company behind the domain
 ```
 
-Neither is cached, and both have `CompletableFuture` variants: `lookupAsnAsync` and `lookupDomainAsync`.
+A domain also answers `reverseNs()` and `reverseMx()`, the domains that name it as their nameserver or mail server.
+
+Neither lookup is cached. Use `lookupAsnAsync` and `lookupDomainAsync` for their `CompletableFuture` variants.
+
+### A visitor's user agent
+
+Pass the `User-Agent` header from the request you're checking. On a paid plan that includes it, the answer tells you which agent the header names and whether the address bears that out.
+
+```java
+Result r = client.lookup(ip, new LookupOptions().userAgent(agent));
+r.userAgent().ifPresent(v -> System.out.println(v.getVerdict()));  // verified, spoofed, unverifiable or not_bot
+```
+
+Cut a long header to 1,024 bytes before passing it. With `BatchOptions`, use `userAgent(...)` for the whole batch or `userAgents(Map)` for a different header per address.
 
 ### Your own address
 
@@ -99,7 +117,7 @@ Usage counts against your organization's quota, from `getWindowStart()` to `getW
 
 ### Batch lookup
 
-Look up as many addresses as you like in one call. Bogons and cached answers are handled locally, and everything else goes to the batch endpoint in chunks of up to 1000 addresses, in parallel. The batch endpoint needs a paid plan:
+Look up as many addresses as you like in one call on a paid plan. The client handles bogons and cached answers locally and sends the rest in parallel, in chunks of up to 1,000 addresses and 512 KB each. If a user agent is too long to fit in a request, each address that would carry it gets a `BAD_REQUEST` without a lookup. The other addresses still get their answers.
 
 ```java
 var results = client.lookupBatch(List.of("146.70.116.130", "8.8.8.8", "1.1.1.1"));
@@ -349,7 +367,7 @@ Each redirect URI must be https on a public host name, or http on a loopback add
 
 ### Absent is not false
 
-The basics leave out `isVpn()`, the four proxy flags, `isHosting()` and `isCdn()`, the bot, carrier, satellite, service and place flags, the detail behind every flag but Tor's and relay's, the company, the abuse contact, whois and the reverse IP domains, and inside `location()` the city, region and coordinates. From 4.0.0 every member a plan may leave out is an `Optional` (`isBot()`, `isCarrier()`, `isSatellite()`, `isSsh()`, `isSmtp()`, `isWeb()`, `isDnsResolver()`, `isBittorrent()`, `company()` and `abuse()` included, which read a plain `false` or an empty object before), where empty means "not in your plan" rather than "checked, and no", and one inside `location()`, `asn()`, `company()` or `abuse()` (`asn().getType()` too) is null. A key past its organization's quota, or a paid key's overage cap, is refused with a `429` rather than answered with fewer fields ([below](#a-capped-answer-raises)).
+The basics leave out `isVpn()`, the five proxy flags, `isHosting()` and `isCdn()`, the bot, carrier, satellite, service and place flags, the detail behind every flag but Tor's and relay's, the company, the abuse contact, whois and the reverse IP domains, and inside `location()` the city, region and coordinates. From 4.0.0 every member a plan may leave out is an `Optional` (`isBot()`, `isCarrier()`, `isSatellite()`, `isSsh()`, `isSmtp()`, `isWeb()`, `isDnsResolver()`, `isBittorrent()`, `company()` and `abuse()` included, which read a plain `false` or an empty object before), where empty means "not in your plan" rather than "checked, and no", and one inside `location()`, `asn()`, `company()` or `abuse()` (`asn().getType()` too) is null. A key past its organization's quota, or a paid key's overage cap, is refused with a `429` rather than answered with fewer fields ([below](#a-capped-answer-raises)).
 
 ```java
 result.isVpn().orElse(false);         // when you only want the flag

@@ -2,7 +2,7 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. Releases before 2.1.1 are described by their release commits.
 
-## Unreleased
+## 4.1.0 - 2027-01-01
 
 ### Features
 
@@ -10,15 +10,21 @@ What each release changed for you, newest first. Each line is a commit's summary
 - Middleware: let a verified crawler through with allowBots ([`55cd8c2`](https://github.com/internetdata/sdk-java/commit/55cd8c2ecdd676c9c68fdf65ccab7c9e3b7784b0))
 - Add reverse_ip, reverse_asn, reverse_ns, reverse_mx and a domain's company; deprecate hosted_domains and cohosted_domains ([`f16dcf3`](https://github.com/internetdata/sdk-java/commit/f16dcf37aba433e3cae2ec256ec7ff550dae1dad))
 - Read whether an address is an ISP proxy: isIspproxy and ispproxy ([`9752a25`](https://github.com/internetdata/sdk-java/commit/9752a25f285d63dd5f8c30432d17fa608f9a1da2))
+- Read the domains an organization's IP ranges are listed under: ip_ranges.domains and a range's domain ([`1b47011`](https://github.com/internetdata/sdk-java/commit/1b47011f26893a984a407d606d268d22d4a813ec))
+- Read whether an address is in IP Place: isPlace and place ([`a2fb927`](https://github.com/internetdata/sdk-java/commit/a2fb9275e23e71a35f6e93f67af5521f73a7a475))
+- Middleware: a failed lookup and a missing key are logged ([`d075378`](https://github.com/internetdata/sdk-java/commit/d0753788108047461d902618a19fa3e0c6ae4961))
+- Spec 2026.12.25: a place's region, and what its coordinates point at ([`cf753e6`](https://github.com/internetdata/sdk-java/commit/cf753e6744c96e346e2506c58518bd783ac60ec3))
+- Spec 2026.12.27.2: how a residential or mobile proxy matched ([`21f5c76`](https://github.com/internetdata/sdk-java/commit/21f5c769af824d88c3ef616f627d82e8df2af350))
+
+### Fixes
+
 - Middleware: allowBots sends the User-Agent of 36 more named crawlers ([`7aa9d16`](https://github.com/internetdata/sdk-java/commit/7aa9d169c3349bdf273eca1b552be3caee21564c))
 - Middleware: allowBots sends the User-Agent of 5 more named crawlers ([`2b40498`](https://github.com/internetdata/sdk-java/commit/2b40498b9a9f88aba0904f67bb3ac25ff08c5b91))
 - Five more crawler terms, and four more OAuth host test vectors ([`17cf821`](https://github.com/internetdata/sdk-java/commit/17cf82104a1acd8f17143625f28285c85e24d386))
 - Nine more crawler terms, and drop an OAuth host test vector that names no valid host ([`fb63b42`](https://github.com/internetdata/sdk-java/commit/fb63b425d7f980c12ce7993ed278e3e1b2e54c19))
-- Read the domains an organization's IP ranges are listed under: ip_ranges.domains and a range's domain ([`1b47011`](https://github.com/internetdata/sdk-java/commit/1b47011f26893a984a407d606d268d22d4a813ec))
 - Middleware: allowBots sends the User-Agent of 7 more named crawlers ([`4df1f9a`](https://github.com/internetdata/sdk-java/commit/4df1f9a45e799345b5f7833b9a93fd9b7cd85a81))
 - Middleware: allowBots sends the User-Agent of 5 more named crawlers ([`dd54c7c`](https://github.com/internetdata/sdk-java/commit/dd54c7cc3b6c1ee39562c2517e667dbbd697f880))
 - Middleware: allowBots sends the User-Agent of 2 more named crawlers ([`10fef34`](https://github.com/internetdata/sdk-java/commit/10fef3473666618fafa2ad9b4e7341e8e5c8ef85))
-- Read whether an address is in IP Place: isPlace and place ([`a2fb927`](https://github.com/internetdata/sdk-java/commit/a2fb9275e23e71a35f6e93f67af5521f73a7a475))
 - Middleware: allowBots sends the User-Agent of 4 more named crawlers ([`89acc91`](https://github.com/internetdata/sdk-java/commit/89acc910be8fb7b9b596b2f9f986f19df458a152))
 - Middleware: allowBots sends the User-Agent of 2 more named crawlers, and the corpus holds seven agents that are no crawler ([`f3fd5e3`](https://github.com/internetdata/sdk-java/commit/f3fd5e3b2937c7d8902471c3556bc912fab32067))
 - Middleware: allowBots sends the User-Agent of 7 more named crawlers ([`db1d88e`](https://github.com/internetdata/sdk-java/commit/db1d88e241648d0da01fc8e057c2b2cf8b2b7338))
@@ -27,13 +33,7 @@ What each release changed for you, newest first. Each line is a commit's summary
 - Middleware: allowBots sends the User-Agent of Klaviyo's crawler ([`1d4e8f2`](https://github.com/internetdata/sdk-java/commit/1d4e8f2af53548560b641bb92043ec5d9ca3d2f8))
 - Middleware: allowBots sends the User-Agent of 14 more named crawlers ([`52b2449`](https://github.com/internetdata/sdk-java/commit/52b24490206770fcd1e274999005361542976dde))
 - Middleware: allowBots sends the User-Agent of 8 more named crawlers ([`f997fa4`](https://github.com/internetdata/sdk-java/commit/f997fa4f6f15f9540787f3e3d4ad1e0f21534774))
-- Middleware: a failed lookup and a missing key are logged ([`d075378`](https://github.com/internetdata/sdk-java/commit/d0753788108047461d902618a19fa3e0c6ae4961))
 - Middleware: say when a crawler's agent was withheld from the lookup ([`5331c5d`](https://github.com/internetdata/sdk-java/commit/5331c5da59ec9e0057d7a8b641a16ee721e4c5e8))
-- Spec 2026.12.25: a place's region, and what its coordinates point at ([`cf753e6`](https://github.com/internetdata/sdk-java/commit/cf753e6744c96e346e2506c58518bd783ac60ec3))
-- Spec 2026.12.27.2: how a residential or mobile proxy matched ([`21f5c76`](https://github.com/internetdata/sdk-java/commit/21f5c769af824d88c3ef616f627d82e8df2af350))
-
-### Fixes
-
 - Middleware: read four more crawlers' names ([`275d1c4`](https://github.com/internetdata/sdk-java/commit/275d1c4459b5646b4e6f60e3dd26b74a83d562be))
 - Refuse a cache size or TTL no cache can keep where it is set ([`d825f93`](https://github.com/internetdata/sdk-java/commit/d825f93b591453b9f405d3f6d2d0210f1a1b4ba5))
 - Read a download redirect with no usable Location as a retried server error ([`ce13dd0`](https://github.com/internetdata/sdk-java/commit/ce13dd09b241a706d65c06cde948069ccaa6e197))
@@ -88,6 +88,7 @@ What each release changed for you, newest first. Each line is a commit's summary
 - Lookup: refuse a "::" that stands for no group ([`64e814a`](https://github.com/internetdata/sdk-java/commit/64e814a5af46312fe5b716ef475d849393cba8ac))
 - Middleware: report a plan gap in any alternative of a condition ([`d58cd98`](https://github.com/internetdata/sdk-java/commit/d58cd982eaa0137f81e67756332964d18d60afc0))
 - Middleware: recognize more crawlers ([`38d581a`](https://github.com/internetdata/sdk-java/commit/38d581ac6f6fb3d72702fcdc8a56f7d2137752b0))
+- Recognize eight more crawler signatures with allowBots ([`448a15b`](https://github.com/internetdata/sdk-java/commit/448a15bd3e85be6600a19f7256ede6005ccf8c1d))
 
 ## 4.0.0 - 2026-12-01
 
