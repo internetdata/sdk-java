@@ -295,8 +295,9 @@ public final class Result {
     }
 
     /**
-     * In DNS Resolver IP: an open DNS resolver answered here. On a paid plan, empty where the
-     * answer leaves it out.
+     * A DNS server answered here. It may answer only for its own domains. For an open resolver,
+     * both {@code getRecursionAvailable()} and {@code getAnswerCorrect()} in {@link #dnsResolver()}
+     * are true. On a paid plan, empty where the answer leaves it out.
      */
     public Optional<Boolean> isDnsResolver() {
         return Optional.ofNullable(raw.getIsDnsResolver());
