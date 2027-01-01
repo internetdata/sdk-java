@@ -416,6 +416,25 @@ class MiddlewareConformanceTest {
         }
     }
 
+    // Spring's ForwardedHeaderFilter can enclose an IPv4 address and its port in the same brackets.
+    @Test
+    void aFrameworkMayBracketTheAddressAndPortTogether() {
+        String ip = "45.83.91.1";
+        StubHttpClient http = StubHttpClient.of(Map.of(ip,
+                StubHttpClient.Route.ok(StubHttpClient.answer(ip, "\"is_vpn\": true"))));
+        try (InternetData client = InternetData.builder().httpClient(http).retries(0).build()) {
+            Core<String> core = new Core<>(new Options<String>().client(client)
+                    .blockCondition(Map.of("is_vpn", true)), request -> request);
+
+            Lookup found = core.evaluate("[" + ip + ":51234]");
+
+            assertEquals(ip, found.ip().orElseThrow());
+            assertEquals(1, http.calls.size());
+            assertEquals("/" + ip, URI.create(http.calls.get(0)).getPath());
+            assertTrue(found.isBlocked());
+        }
+    }
+
     @Test
     void corpusReadsAPrivateAddressWrittenWithItsPort() {
         JsonNode section = middleware.get("forwardedPort").get("private");
