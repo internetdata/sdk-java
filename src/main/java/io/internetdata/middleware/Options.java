@@ -92,7 +92,7 @@ public final class Options<R> {
 
     /**
      * What to block on. Leave it unset to only enrich the request and leave the decision to your
-     * own code. A list means OR: any one entry blocking is enough.
+     * own code. A list must have at least one entry. A match on any entry blocks the request.
      */
     public Options<R> blockCondition(List<Map<String, Object>> blockCondition) {
         this.blockCondition = blockCondition;

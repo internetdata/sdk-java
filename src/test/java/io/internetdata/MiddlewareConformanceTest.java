@@ -83,6 +83,18 @@ class MiddlewareConformanceTest {
         }
     }
 
+    @Test
+    void anExplicitEmptyConditionListFailsAtConstructionAndAnUnsetOneAllowsEnrichment() {
+        try (InternetData client = InternetData.builder().httpClient(answeringOne()).build()) {
+            Options<String> options = new Options<String>().client(client);
+            assertFalse(new Core<>(options, request -> request).isBlocking());
+            options.blockCondition(List.of());
+            IllegalArgumentException error = assertThrows(IllegalArgumentException.class,
+                    () -> new Core<>(options, request -> request));
+            assertTrue(error.getMessage().contains("constrains nothing"));
+        }
+    }
+
     // A bare mount attaches the record, and a country condition refuses on the free answer, which
     // every keyless lookup gets.
     @Test

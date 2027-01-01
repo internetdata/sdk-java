@@ -100,6 +100,11 @@ public final class Condition {
         if (conditions == null) {
             return;
         }
+        if (conditions.isEmpty()) {
+            throw new IllegalArgumentException(
+                    "internetdata: an empty block condition list constrains nothing. "
+                            + "Leave blockCondition unset to allow every request.");
+        }
         for (Map<String, Object> one : conditions) {
             if (constraintCount(one) == 0) {
                 throw new IllegalArgumentException(
