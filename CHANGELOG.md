@@ -93,6 +93,7 @@ What each release changed for you, newest first. Each line is a commit's summary
 - Middleware: recognize more crawlers ([`38d581a`](https://github.com/internetdata/sdk-java/commit/38d581ac6f6fb3d72702fcdc8a56f7d2137752b0))
 - Recognize eight more crawler signatures with allowBots ([`448a15b`](https://github.com/internetdata/sdk-java/commit/448a15bd3e85be6600a19f7256ede6005ccf8c1d))
 - Handle an IPv4 address and port in the same brackets ([`2306f87`](https://github.com/internetdata/sdk-java/commit/2306f875d0b927233f2d2f999a26eff5565ff5a2))
+- Refuse an empty block condition list at construction ([`7bbe599`](https://github.com/internetdata/sdk-java/commit/7bbe599706a7f30da8688af5891ab141621d984f))
 
 ## 4.0.0 - 2026-12-01
 
